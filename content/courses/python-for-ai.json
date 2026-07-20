@@ -1,0 +1,9 @@
+{
+  "slug": "python-for-ai",
+  "title": { "he": "פייתון ל-AI", "en": "Python for AI" },
+  "shelf": "basics",
+  "status": "coming_soon",
+  "description": "רק הפייתון שצריך בשביל AI — בלי סיבוכים מיותרים. תרגול אמיתי ב-Google Colab.",
+  "estimatedHours": 10,
+  "units": []
+}

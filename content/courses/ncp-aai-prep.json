@@ -1,0 +1,9 @@
+{
+  "slug": "ncp-aai-prep",
+  "title": { "he": "הכנה להסמכת NCP-AAI", "en": "NVIDIA NCP-AAI Prep" },
+  "shelf": "cert",
+  "status": "coming_soon",
+  "description": "הכנה ממוקדת למבחן ההסמכה של NVIDIA בסוכני AI — כולל תרגול בניסוח שאלות המבחן.",
+  "estimatedHours": 15,
+  "units": []
+}

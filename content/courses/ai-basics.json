@@ -1,0 +1,9 @@
+{
+  "slug": "ai-basics",
+  "title": { "he": "יסודות הבינה המלאכותית", "en": "AI Basics" },
+  "shelf": "basics",
+  "status": "coming_soon",
+  "description": "מאפס להבנה אמיתית: מה זה מודל שפה, איך הוא חושב, ומה אפשר (ואי אפשר) לעשות איתו.",
+  "estimatedHours": 8,
+  "units": []
+}

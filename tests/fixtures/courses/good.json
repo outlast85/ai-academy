@@ -1,0 +1,17 @@
+{
+  "slug": "good-course",
+  "title": { "he": "קורס תקין", "en": "Good Course" },
+  "shelf": "basics",
+  "status": "live",
+  "description": "קורס לבדיקות.",
+  "estimatedHours": 5,
+  "units": [
+    {
+      "id": "u1",
+      "title": "יחידה",
+      "goal": "מטרה",
+      "estimatedMinutes": 30,
+      "concepts": [{ "id": "c1", "title": "מושג", "teachingNotes": "הערות." }]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "slug": "rag-deep-dive",
+  "title": { "he": "צלילה לעומק RAG", "en": "RAG Deep-Dive" },
+  "shelf": "applied",
+  "status": "coming_soon",
+  "description": "לחבר מודלים למידע שלכם: אחזור, אינדוקס, והערכת איכות של מערכות RAG.",
+  "estimatedHours": 9,
+  "units": []
+}
