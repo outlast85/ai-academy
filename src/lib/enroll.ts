@@ -15,6 +15,22 @@ export type EnrollDb = {
 
 export type EnrollResult = { ok: true } | { ok: false; error: string };
 
+export function parseSlugBody(raw: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      typeof (parsed as { slug?: unknown }).slug === "string"
+    ) {
+      return (parsed as { slug: string }).slug;
+    }
+  } catch {
+    // malformed JSON → undefined
+  }
+  return undefined;
+}
+
 export async function enrollUser(
   db: EnrollDb,
   userId: string,

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { enrollUser, getEnrolledSlugs } from "@/lib/enroll";
+import { enrollUser, getEnrolledSlugs, parseSlugBody } from "@/lib/enroll";
 import type { Course } from "@/lib/content/schema";
 
 const liveCourse = { slug: "live-c", status: "live" } as Course;
@@ -34,6 +34,17 @@ describe("enrollUser", () => {
   it("rejects an unknown course", async () => {
     const res = await enrollUser(fakeDb(), "u_1", undefined);
     expect(res).toEqual({ ok: false, error: "course_not_found" });
+  });
+});
+
+describe("parseSlugBody", () => {
+  it("returns the slug for valid JSON with a string slug", () => {
+    expect(parseSlugBody('{"slug":"x"}')).toBe("x");
+  });
+
+  it("returns undefined for malformed JSON or a non-string slug", () => {
+    expect(parseSlugBody("not json")).toBeUndefined();
+    expect(parseSlugBody('{"slug":42}')).toBeUndefined();
   });
 });
 
