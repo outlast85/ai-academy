@@ -15,6 +15,10 @@ model User {
   createdAt   DateTime @default(now())
   enrollments Enrollment[]
   notifies    NotifyRequest[]
+  chatSessions ChatSession[]
+  conceptProgress ConceptProgress[]
+  debtItems    DebtItem[]
+  examResults  UnitExamResult[]
 }
 
 model Enrollment {
@@ -35,4 +39,68 @@ model NotifyRequest {
   user       User     @relation(fields: [userId], references: [id])
 
   @@unique([userId, courseSlug])
+}
+
+model ChatSession {
+  id           String   @id @default(cuid())
+  userId       String
+  courseSlug   String
+  unitId       String
+  state        Json?
+  createdAt    DateTime @default(now())
+  lastActiveAt DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id])
+  messages     ChatMessage[]
+
+  @@unique([userId, courseSlug, unitId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  role      String   // "user" | "tutor"
+  content   String
+  createdAt DateTime @default(now())
+  session   ChatSession @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId, createdAt])
+}
+
+model ConceptProgress {
+  id             String    @id @default(cuid())
+  userId         String
+  courseSlug     String
+  conceptId      String
+  status         String    // "passed" | "failed"
+  attempts       Int       @default(0)
+  lastReviewedAt DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id])
+
+  @@unique([userId, courseSlug, conceptId])
+}
+
+model DebtItem {
+  id         String    @id @default(cuid())
+  userId     String
+  courseSlug String
+  conceptId  String
+  createdAt  DateTime  @default(now())
+  clearedAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id])
+
+  @@unique([userId, courseSlug, conceptId])
+}
+
+model UnitExamResult {
+  id         String   @id @default(cuid())
+  userId     String
+  courseSlug String
+  unitId     String
+  score      Float
+  passed     Boolean
+  review     String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, courseSlug, unitId])
 }
