@@ -66,14 +66,19 @@ Course: title (he+en), shelf, status (live|coming_soon), description, estimatedH
 └── Units (4-8): goal sentence, estimatedMinutes, exam spec (concepts covered, pass threshold)
     └── Concepts (5-10): teaching notes (the facts the tutor may teach — hallucination fence),
         MCQ bank (3-5 per concept, following teacher MCQ rules),
-        optional exercise (Colab-based, for Python course)
+        optional exercise (Colab-based, for Python course),
+        optional media (diagram/image; video supported by the schema but none produced for launch)
 ```
 
 - The tutor explains in its own Hebrew words but **only from teaching notes** — it never
   teaches from raw model memory.
-- Content pipeline: agent drafts teaching notes + MCQs from the loop-engineering KB and
-  current web research; founder + Claude review in Claude Code before merge. Git reviews
-  every content change.
+- **Visual aids:** the content pipeline generates diagrams (SVG/Mermaid → rendered)
+  alongside teaching notes; the tutor shows a concept's media inline in the chat at the
+  right moment. Reviewed like any content.
+- Content pipeline: agent drafts teaching notes + MCQs + diagrams from the
+  loop-engineering KB and current web research; founder + Claude review in Claude Code
+  before merge. Git reviews every content change. **Original content only** — external
+  videos/courses inform structure and ideas, never copied scripts or visuals.
 
 ## 6. The tutor loop (server-side)
 
@@ -146,7 +151,9 @@ teacher design, eval design) — highest leverage, zero app cost.
 2. Tutor loop + examiner + intent router + recap, wired to LangSmith, with **one course:
    Build AI agents end-to-end** (best seed content; founder is QA-user #1).
 3. Remaining 3 courses through the content pipeline.
-4. Polish — time-to-complete, notify-me, streaks, landing page.
+4. Polish — time-to-complete, notify-me, streaks, landing page, **one ~10-min intro
+   video per course** (4 total; production method decided then — screen recording +
+   voice, or AI avatar/VO; each doubles as a marketing asset).
 
 Payment (LemonSqueezy or other) is a separate later phase, triggered by validation gates.
 
@@ -174,7 +181,8 @@ Payment (LemonSqueezy or other) is a separate later phase, triggered by validati
 ## 12. Explicitly out of scope for v1
 
 Billing/payment, in-browser code runner, spaced repetition, mobile app store presence,
-CMS/instructor tooling, marketplace, English UI.
+CMS/instructor tooling, marketplace, English UI, per-concept videos (schema supports
+media, but no inline video production for launch).
 
 ## 13. Open items
 
