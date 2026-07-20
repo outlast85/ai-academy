@@ -23,3 +23,5 @@ Spec: `docs/superpowers/specs/2026-07-20-hebrew-ai-learning-app-design.md`.
 
 Courses live in `content/courses/*.json`, validated by `src/lib/content/schema.ts`.
 Invalid files fail tests and the build. Only content from these files may be taught.
+`next.config.ts` traces `content/courses/**` into the build output
+(`outputFileTracingIncludes`) so deploys ship the JSON files.
