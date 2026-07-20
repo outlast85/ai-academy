@@ -24,3 +24,9 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* English technical terms & code render LTR inside RTL text */
+code, pre, .ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
