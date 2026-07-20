@@ -1,0 +1,186 @@
+# Hebrew AI Learning App — Design Spec
+
+**Date:** 2026-07-20
+**Status:** Approved in brainstorming session (pending final review)
+**Working name:** "AI Academy" — placeholder; real name TBD before landing page.
+
+## 1. What this is
+
+A Hebrew-first web app where an AI tutor teaches AI skills using The Teacher's verified
+learning loop (teach → MCQ check → cold exam → gate). Coursera-style catalog, but no
+videos — the product is the tutor. Real business (B2C, Israel), launched free while
+validating, subscription added later.
+
+**Why it can win:** nobody serves Hebrew-speaking AI learners well; personalized
+AI tutoring with verified progression is something video platforms structurally can't do;
+and the teaching method is already proven daily on the founder.
+
+## 2. Business model
+
+- **Launch: everything free.** No billing code in v1. Validation gates (see §10) decide
+  when payment turns on.
+- **Later: free taste + subscription.** First unit of every course free, monthly
+  subscription unlocks all (Coursera-Plus style). Data model reserves a `Subscription`
+  slot so no rework.
+- Notify-me buttons on coming-soon courses are the demand meter for what to build next.
+
+## 3. Catalog
+
+| Shelf | Course | Launch status |
+|---|---|---|
+| יסודות (Basics) | AI basics | live |
+| יסודות (Basics) | Python for AI | live |
+| מעשי (Applied) | Build AI agents end-to-end | live |
+| הסמכות (Cert prep) | NCP-AAI prep | live |
+| — | RAG deep-dive, prompting, more | "בקרוב" + notify-me |
+
+- Every course card/page shows **estimated hours to complete** (summed from per-unit
+  estimates; replaced by real averages once data exists).
+- **Python for AI** teaches only what AI work needs (syntax, functions, lists/dicts,
+  pip+venv, calling APIs, reading errors, pandas/numpy taste). Exercises run in Google
+  Colab; student pastes output back; tutor verifies and gates on it. In-browser code
+  runner is a later feature.
+- **Agents course** is seeded from the founder's loop-engineering curriculum
+  (`~/Desktop/loop-engineering/`: primitives, combinators, recipes, module-7,
+  case-studies, ai-learning-labs). Biggest head start; likely flagship seller.
+
+## 4. The Teacher (global, single source of truth)
+
+One versioned config file defines the teacher for **every course**:
+
+- Persona and Hebrew-first voice (English technical/exam terms kept in English).
+- Teaching rules: one concept per message; quiz in a separate turn; never quiz an
+  untaught concept; wrong answer → re-explain differently, ask again.
+- MCQ style rules: clean cold questions — no answer baked into the stem, plain-language
+  stems, recognition-with-distractors. Exam-style phrasing only in cert-prep courses.
+- Gate logic: concept passes on correct MCQ; unit passes on cold exam.
+
+Edit the teacher once → changes everywhere. Versioned in git → rollback-able.
+
+## 5. Course content model
+
+Courses are JSON files in the repo (no CMS). Loaded at build time.
+
+```
+Course: title (he+en), shelf, status (live|coming_soon), description, estimatedHours
+└── Units (4-8): goal sentence, estimatedMinutes, exam spec (concepts covered, pass threshold)
+    └── Concepts (5-10): teaching notes (the facts the tutor may teach — hallucination fence),
+        MCQ bank (3-5 per concept, following teacher MCQ rules),
+        optional exercise (Colab-based, for Python course)
+```
+
+- The tutor explains in its own Hebrew words but **only from teaching notes** — it never
+  teaches from raw model memory.
+- Content pipeline: agent drafts teaching notes + MCQs from the loop-engineering KB and
+  current web research; founder + Claude review in Claude Code before merge. Git reviews
+  every content change.
+
+## 6. The tutor loop (server-side)
+
+1. Student message → **intent router** classifies: MCQ answer / question / confused /
+   off-topic.
+2. Path per intent: grade → advance or re-teach; answer from teaching notes; re-explain;
+   gentle redirect.
+3. **Server decides all gates.** Client cannot skip ahead (same rule as Dobidy's
+   server-side free-tier gate).
+4. **Unit exam:** separate examiner agent, fresh context — gets only the question bank +
+   student answers, never chat history. Verdict writes `UnitExamResult`; pass unlocks
+   next unit; fail → tutor reviews missed concepts.
+5. **Welcome-back recap:** returning after >24h gap → first tutor message is a recap
+   built from teaching notes of *passed* concepts (not from re-reading chat history —
+   fast + cheap). Scales with gap: 1 day ≈ two sentences; 2 weeks ≈ fuller refresh + one
+   warm-up MCQ. (v2 idea, not in launch: spaced repetition resurfacing old concepts.)
+6. All model calls stream to the browser.
+
+## 7. Models (bake-off-decided; owner rule: no Fable in the app's API)
+
+**Owner decision (2026-07-20):** Claude Fable 5 is NOT used by the app's API at any
+role. Fable contributes through Claude Code sessions only (curriculum authoring,
+teacher design, eval design) — highest leverage, zero app cost.
+
+| Role | Development default | Launch model decided by |
+|---|---|---|
+| Tutor | Claude Sonnet 5 | **Blind Hebrew bake-off:** Sonnet 5 vs GPT-5.6 Terra vs GPT-5.6 Sol vs Kimi K3 vs GLM-5.2 (non-China host only) |
+| Examiner | Claude Sonnet 5 | Same bake-off family; structured-output verdicts vs known answer key |
+| Intent router | Claude Haiku 4.5 | Haiku 4.5 vs GPT-5.6 Luna mini-bake-off |
+| Recap | Same as tutor | Same voice as tutor, always |
+| Eval judges | Opus 4.8 **+** GPT-5.6 Sol (dual) | Fixed — two vendors so neither judges its own family alone |
+| Eval student sim | Claude Haiku 4.5 | Optionally local Qwen on the 5090 later (background job, cost saver — see §13) |
+
+- **Model choice is eval-decided, not brand-decided.** The bake-off runs scripted Hebrew
+  teaching sessions, judged blind by the dual judges, before launch; re-run before
+  payment turns on with LangSmith cost-per-learning-hour data so the founder decides
+  the cost/quality trade with real numbers.
+- Pricing context (2026-07): Sonnet 5 $3/$15 (intro $2/$10 → 2026-08-31); GPT-5.6
+  Sol $5/$30, Terra $2.50/$15, Luna $1/$6; Kimi K3 $3/$15 (no cost win); GLM-5.2
+  $1.40/$4.40 but first-party API routes data through China (Entity-List vendor) —
+  only usable via non-China hosts. No published Hebrew benchmarks for Kimi/GLM.
+- All calls go through the Vercel AI SDK → models are config, not architecture.
+
+## 8. Tech architecture
+
+- **Stack:** Next.js + React + Tailwind (RTL Hebrew UI; inline LTR for code/English
+  terms), Clerk (auth), Prisma + Postgres, Vercel AI SDK (tutor loop), LangSmith
+  (tracing + evals), Vitest (tests).
+- **Hosting (decided 2026-07-20): launch on the existing Vercel Pro team** (second
+  project = ₪0 additional fixed cost). Owner rule: **no fixed monthly spend before
+  there are users** — Neon Postgres free tier, Clerk free tier (10k MAU), LangSmith
+  free tier; every cost after that is usage-caused. The app stays **portable**
+  (containerized standard Next.js, no Vercel-only services, S3-compatible storage if
+  ever needed) so moving to a flat-price VPS is a one-day job when real traffic makes
+  flat pricing cheaper than usage pricing. NOT the home 5090 machine as web server
+  (residential uptime/security).
+- **Data model (Prisma):** `User` (Clerk), `Enrollment`, `ConceptProgress` (passed/
+  failed, attempts), `UnitExamResult`, `ChatSession` (per unit, with last-active
+  timestamp for recap), `NotifyRequest`, `Subscription` (reserved, unused in v1).
+- **LangSmith:** traces every tutor turn / grade / examiner run; runs the pre-deploy
+  eval suite; shows cost per student per unit. Caveat for privacy policy: traces include
+  student chat text.
+- **Cost control:** generous per-user daily message cap (invisible to normal learners,
+  stops abuse); short prompts via teaching notes; prompt caching (teacher config + unit
+  notes are identical across a session's messages → cached at ~10% input price).
+
+## 9. Build order (each step usable on its own)
+
+1. Platform skeleton — Hebrew RTL app, Clerk, catalog from course files, dashboard.
+2. Tutor loop + examiner + intent router + recap, wired to LangSmith, with **one course:
+   Build AI agents end-to-end** (best seed content; founder is QA-user #1).
+3. Remaining 3 courses through the content pipeline.
+4. Polish — time-to-complete, notify-me, streaks, landing page.
+
+Payment (LemonSqueezy or other) is a separate later phase, triggered by validation gates.
+
+## 10. Success criteria / validation gates
+
+- **Learning proof:** ≥30% of signups finish the first free unit.
+- **Retention proof:** students return for a second session (recap flow works).
+- **Demand signal:** notify-me counts rank the next course to write.
+- **Payment trigger:** meaningful cohort finishing whole courses → design pricing with
+  real cost data (LangSmith) and turn on billing.
+- The Autopilot lesson applies: no big catalog expansion before these gates pass.
+
+## 11. Testing & evals
+
+- **Unit tests (Vitest):** gates, progress, exam thresholds, recap trigger logic,
+  notify-me.
+- **Eval suite (LangSmith, blocks teacher-config deploys):** scripted student
+  conversations — wrong answers, confused student, off-topic, Hebrew edge cases
+  (gender/definiteness), gap-return recap. Teacher must follow all §4 rules. Judges =
+  Opus 4.8 + GPT-5.6 Sol (dual, per §7); student sim = Haiku 4.5.
+- **Founder as student #1:** real NCP-AAI prep through the app once that course lands.
+  (Bonus: building the observability/eval/routing layers is itself NCP-AAI study
+  material.)
+
+## 12. Explicitly out of scope for v1
+
+Billing/payment, in-browser code runner, spaced repetition, mobile app store presence,
+CMS/instructor tooling, marketplace, English UI.
+
+## 13. Open items
+
+- **Name + domain** — decide before landing page.
+- **5090 as background worker (optional, unexplored):** local Qwen for eval student
+  sims and content-pipeline first drafts — API cost saver with zero product risk.
+  Never for serving students (one GPU, unproven Hebrew).
+- **Langflow** — rejected for production (second source of truth); fine as personal
+  sketchpad.
