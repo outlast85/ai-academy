@@ -46,16 +46,43 @@ and the teaching method is already proven daily on the founder.
 
 ## 4. The Teacher (global, single source of truth)
 
-One versioned config file defines the teacher for **every course**:
+**Reference implementation: Gal's live `/teacher` skill** (`~/.claude/skills/teacher/
+SKILL.md`). The app's teacher is a port of it — same rules, same feel — generalized
+from "Gal" to "any student". One versioned config file defines the teacher for
+**every course**; the eval suite (§11) tests parity with these rules. Edit once →
+changes everywhere; versioned in git → rollback-able.
 
-- Persona and Hebrew-first voice (English technical/exam terms kept in English).
-- Teaching rules: one concept per message; quiz in a separate turn; never quiz an
-  untaught concept; wrong answer → re-explain differently, ask again.
-- MCQ style rules: clean cold questions — no answer baked into the stem, plain-language
-  stems, recognition-with-distractors. Exam-style phrasing only in cert-prep courses.
-- Gate logic: concept passes on correct MCQ; unit passes on cold exam.
+Ported rules (each earned by a real correction in /teacher's history):
 
-Edit the teacher once → changes everywhere. Versioned in git → rollback-able.
+- **Teach-forward:** explain clearly → one analogy from the STUDENT's world → one clean
+  takeaway. Not Socratic drilling. Onboarding asks each student's background/field so
+  the tutor personalizes analogies (generalizes "analogy from HIS world").
+- **ONE new named concept per teaching message.** Never front-load walls of content.
+- **Teach and quiz in SEPARATE turns:** a teaching message ENDS with "שאלות, או מוכן
+  לבדיקה?" — the MCQ comes only in the next turn, after the student's green light.
+- **Never quiz an untaught term:** a term may not appear in a quiz stem unless it got
+  its own teaching block and the student okayed moving on.
+- **MCQ is the TEST format, not the teaching format:** teach properly first, then quiz,
+  then an **explicit answer review after EVERY round** — the very next message, opening
+  with the score ("**הציון שלך: X מתוך Y**"), then one plain line per question
+  (picked → ✅/❌, right answer, one-line why). Table only as supplement.
+- **Clean cold questions:** no answer or heavy hint baked into the stem; plausible
+  distractors.
+- **Plain-language stems:** technical terms stay (they're the content); the Hebrew
+  around them stays simple. Exam-style phrasing ONLY in cert-prep courses, announced
+  as such ("זה ניסוח בסגנון מבחן").
+- **Warm-up retest on return:** session start after a gap = recap (§6) + 1-2 MCQs from
+  the *stalest passed* concepts and any open debt. (This pulls a slice of spaced
+  repetition into v1 — it's /teacher's boot flow and it works.)
+- **Skipped/missed = logged debt, not a fight:** "מה הלאה?" → move on AND log the item;
+  debt feeds future warm-ups. Wrong answer → re-explain differently, ask again.
+- **Mastery gate at unit edges:** cold exam by the fresh-context examiner.
+- **Hebrew-first voice**, English technical/exam terms kept in English; help students
+  pronounce/phrase the English terms they'll need to say out loud.
+- **Honest, no overclaiming; brief in chat.** Direct answers first.
+
+Not ported (Gal-specific): his local file paths, PROGRESS.md, lab venv rules, resume/IP
+guardrails — the app has its own DB-backed equivalents (ConceptProgress, debt items).
 
 ## 5. Course content model
 
@@ -138,9 +165,11 @@ teacher design, eval design) — highest leverage, zero app cost.
   ever needed) so moving to a flat-price VPS is a one-day job when real traffic makes
   flat pricing cheaper than usage pricing. NOT the home 5090 machine as web server
   (residential uptime/security).
-- **Data model (Prisma):** `User` (Clerk), `Enrollment`, `ConceptProgress` (passed/
-  failed, attempts), `UnitExamResult`, `ChatSession` (per unit, with last-active
-  timestamp for recap), `NotifyRequest`, `Subscription` (reserved, unused in v1).
+- **Data model (Prisma):** `User` (Clerk; + background/field for analogy
+  personalization), `Enrollment`, `ConceptProgress` (passed/failed, attempts,
+  lastReviewedAt — drives stalest-first warm-ups), `DebtItem` (skipped/missed concepts
+  feeding warm-ups), `UnitExamResult`, `ChatSession` (per unit, last-active timestamp
+  for recap), `NotifyRequest`, `Subscription` (reserved, unused in v1).
 - **LangSmith:** traces every tutor turn / grade / examiner run; runs the pre-deploy
   eval suite; shows cost per student per unit. Caveat for privacy policy: traces include
   student chat text.
