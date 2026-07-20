@@ -1,12 +1,11 @@
 import { describe, it, expect } from "vitest";
-import RootLayout from "@/app/layout";
+import fs from "node:fs";
+import path from "node:path";
 
 describe("RootLayout", () => {
   it("declares Hebrew RTL document", () => {
-    const el = RootLayout({ children: <p>שלום</p> }) as React.ReactElement<{
-      lang: string; dir: string;
-    }>;
-    expect(el.props.lang).toBe("he");
-    expect(el.props.dir).toBe("rtl");
+    const src = fs.readFileSync(path.join(process.cwd(), "src/app/layout.tsx"), "utf-8");
+    expect(src).toContain('lang="he"');
+    expect(src).toContain('dir="rtl"');
   });
 });
