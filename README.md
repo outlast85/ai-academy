@@ -25,3 +25,12 @@ Courses live in `content/courses/*.json`, validated by `src/lib/content/schema.t
 Invalid files fail tests and the build. Only content from these files may be taught.
 `next.config.ts` traces `content/courses/**` into the build output
 (`outputFileTracingIncludes`) so deploys ship the JSON files.
+
+## Tutor engine (Phase 2A)
+
+- Engine code: `src/lib/engine/` — pure state machine, model access only via injected
+  `TextGen`/`Classify` (production impls in `src/lib/ai/gen.ts`).
+- The global teacher lives in `src/lib/engine/teacher.ts` (`TEACHER_VERSION`).
+- Model roles + env overrides: `src/lib/ai/models.ts` (never `claude-fable-*`).
+- Tracing seam: `src/lib/ai/trace.ts` (no-op; LangSmith wires in later).
+- Real-model smoke test: `npm run smoke:tutor` (needs `ANTHROPIC_API_KEY` in `.env.local`).
