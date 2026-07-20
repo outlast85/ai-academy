@@ -34,15 +34,19 @@ export const unitSchema = z.object({
   concepts: z.array(conceptSchema).min(1),
 });
 
-export const courseSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9-]+$/),
-  title: z.object({ he: z.string().min(1), en: z.string().min(1) }),
-  shelf: z.enum(["basics", "applied", "cert"]),
-  status: z.enum(["live", "coming_soon"]),
-  description: z.string().min(1),
-  estimatedHours: z.number().positive(),
-  units: z.array(unitSchema).default([]),
-});
+export const courseSchema = z
+  .object({
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    title: z.object({ he: z.string().min(1), en: z.string().min(1) }),
+    shelf: z.enum(["basics", "applied", "cert"]),
+    status: z.enum(["live", "coming_soon"]),
+    description: z.string().min(1),
+    estimatedHours: z.number().positive(),
+    units: z.array(unitSchema).default([]),
+  })
+  .refine((c) => !(c.status === "live" && c.units.length === 0), {
+    message: "live course must have at least one unit",
+  });
 
 export type Mcq = z.infer<typeof mcqSchema>;
 export type Concept = z.infer<typeof conceptSchema>;

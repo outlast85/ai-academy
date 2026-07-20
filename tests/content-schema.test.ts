@@ -49,6 +49,11 @@ describe("courseSchema", () => {
     expect(courseSchema.parse(soon).units).toEqual([]);
   });
 
+  it("rejects a live course with no units", () => {
+    const live = { ...validCourse, units: [] };
+    expect(() => courseSchema.parse(live)).toThrow(/live course must have at least one unit/);
+  });
+
   it("defaults examPassThreshold to 0.8", () => {
     const c = structuredClone(validCourse);
     delete (c.units[0] as Record<string, unknown>).examPassThreshold;
