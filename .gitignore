@@ -47,3 +47,4 @@ next-env.d.ts
 # superpowers scratch (do not commit)
 .superpowers/
 .env*.local
+.gstack/
