@@ -77,8 +77,11 @@ Course: title (he+en), shelf, status (live|coming_soon), description, estimatedH
   right moment. Reviewed like any content.
 - Content pipeline: agent drafts teaching notes + MCQs + diagrams from the
   loop-engineering KB and current web research; founder + Claude review in Claude Code
-  before merge. Git reviews every content change. **Original content only** — external
-  videos/courses inform structure and ideas, never copied scripts or visuals.
+  before merge. Git reviews every content change. **Content sourcing rule:** external
+  videos/courses may supply ideas, topic order, teaching structure, and diagram
+  *concepts* (we redraw them in our own design — needed for Hebrew/RTL anyway);
+  all words and all pixels are regenerated ourselves — no verbatim sentences (or
+  near-1:1 translations), no traced artwork, no lifted frames/recordings.
 
 ## 6. The tutor loop (server-side)
 
