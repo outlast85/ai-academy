@@ -22,6 +22,13 @@ and the teaching method is already proven daily on the founder.
 - **Later: free taste + subscription.** First unit of every course free, monthly
   subscription unlocks all (Coursera-Plus style). Data model reserves a `Subscription`
   slot so no rework.
+- **BYO API key = the permanent free tier (committed, post-tutor-loop phase):** users
+  may supply their own model API key (encrypted at rest, never logged, never sent to
+  the client); their usage bills their provider directly and the app stays free for
+  them forever. This makes "free product" an honest permanent marketing claim even
+  after subscriptions exist — the subscription is "we handle the AI for you".
+  Supported providers = whichever the bake-off puts in production. Ships after the
+  tutor loop works, at or before the billing phase.
 - Notify-me buttons on coming-soon courses are the demand meter for what to build next.
 
 ## 3. Catalog
@@ -194,7 +201,9 @@ teacher design, eval design) — highest leverage, zero app cost.
 3. Remaining 3 courses through the content pipeline.
 4. Polish — time-to-complete, notify-me, streaks, landing page, **one ~10-min intro
    video per course** (4 total; production method decided then — screen recording +
-   voice, or AI avatar/VO; each doubles as a marketing asset).
+   voice, or AI avatar/VO; each doubles as a marketing asset). **Video language:
+   English audio + Hebrew subtitles** — one video serves all languages; per-language
+   versions (or AI dubbing) only if the app scales beyond Hebrew.
 
 Payment (LemonSqueezy or other) is a separate later phase, triggered by validation gates.
 
