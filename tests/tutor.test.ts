@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { startTurn, studentTurn, type TutorCtx } from "@/lib/engine/tutor";
+import { handleTurn, startTurn, studentTurn, type TutorCtx } from "@/lib/engine/tutor";
 import { initialState } from "@/lib/engine/state";
 import { QUIZ_OFFER } from "@/lib/engine/teacher";
-import type { Unit } from "@/lib/content/schema";
+import type { Mcq, Unit } from "@/lib/content/schema";
 
 const unit = {
   id: "u1",
@@ -107,6 +107,61 @@ describe("quiz flow", () => {
     expect(r.state.examAnswers).toEqual([]);
     expect(r.replies[0]).toContain("שאלת מבחן ראשונה?");
     expect(r.replies[0]).toContain("1. אופציה א");
+  });
+
+  it("consent at exam-offer WITHOUT an exam stays at quiz_offer and re-offers", async () => {
+    const d = deps();
+    const state = { ...initialState(), phase: "quiz_offer" as const, conceptIndex: 2 };
+    const r = await studentTurn(d, ctx, state, "מוכן"); // ctx has no exam
+    expect(r.state).toEqual(state); // unchanged — never enters unit_exam with nothing to ask
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.replies[0]).toContain("מבחן היחידה");
+    expect(d.gen).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleTurn (phase-dispatch facade)", () => {
+  const exam: Mcq[] = [
+    { stem: "שאלת מבחן 1?", options: ["נכון", "רע"], correctIndex: 0, why: "w1" },
+    { stem: "שאלת מבחן 2?", options: ["רע", "נכון"], correctIndex: 1, why: "w2" },
+  ];
+  const examState = { ...initialState(), phase: "unit_exam" as const, conceptIndex: 2 };
+
+  it("in unit_exam, an answer is dispatched to examTurn and advances the exam", async () => {
+    const d = deps();
+    const r = await handleTurn(d, ctx, exam, examState, "1");
+    expect(r.state.examAnswers).toEqual([0]); // grew — the exam actually advanced
+    expect(r.done).toBe(false);
+    expect(r.replies[0]).toContain("שאלת מבחן 2?");
+    expect(d.gen).not.toHaveBeenCalled(); // mid-exam is deterministic
+  });
+
+  it("in unit_exam, the final answer grades and reports done", async () => {
+    const d = deps("סקירת הבוחן");
+    const state = { ...examState, mcqIndex: 1, examAnswers: [0] };
+    const r = await handleTurn(d, ctx, exam, state, "2"); // both correct
+    expect(r.done).toBe(true);
+    expect(r.state.examAnswers).toEqual([0, 1]);
+    expect(r.replies[0]).toContain("2 מתוך 2");
+    expect(r.state.phase).toBe("unit_done");
+  });
+
+  it("non-answer text mid-exam does NOT advance examAnswers", async () => {
+    const d = deps("תשובה קצרה");
+    const r = await handleTurn(d, ctx, exam, examState, "רגע, מה זה אומר בעצם?");
+    expect(r.state.examAnswers).toEqual([]); // did not grow
+    expect(r.state.mcqIndex).toBe(0);
+    expect(r.state.phase).toBe("unit_exam");
+    expect(r.done).toBeUndefined();
+    expect(r.replies[0]).toBe("תשובה קצרה"); // answered briefly instead
+  });
+
+  it("outside unit_exam it delegates to studentTurn, passing the exam through ctx", async () => {
+    const d = deps();
+    const state = { ...initialState(), phase: "quiz_offer" as const, conceptIndex: 2 };
+    const r = await handleTurn(d, ctx, exam, state, "מוכן");
+    expect(r.state.phase).toBe("unit_exam"); // exam reached studentTurn's ctx
+    expect(r.replies[0]).toContain("שאלת מבחן 1?");
   });
 });
 

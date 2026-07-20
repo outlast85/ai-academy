@@ -5,6 +5,7 @@ import { trace } from "./trace";
 import type { ChatTurn, Classify, TextGen } from "./models";
 
 // Production implementations of the engine's model seams.
+// Model ids passed here MUST come from resolveModels (models.ts) — the Fable gate lives there.
 // NOTE: only this file (and scripts/) may import the AI SDK — engine code
 // receives TextGen/Classify by injection and stays model-free.
 //

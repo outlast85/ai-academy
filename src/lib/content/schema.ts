@@ -15,7 +15,7 @@ export const conceptSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   teachingNotes: z.string().default(""),
-  mcqs: z.array(mcqSchema).default([]),
+  mcqs: z.array(mcqSchema).min(1),
   media: z
     .object({
       type: z.enum(["diagram", "image", "video"]),

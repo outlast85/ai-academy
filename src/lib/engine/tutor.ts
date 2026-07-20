@@ -2,6 +2,7 @@ import type { TextGen, Classify } from "../ai/models";
 import type { Unit, Mcq } from "../content/schema";
 import type { Effect } from "../progress";
 import { QUIZ_OFFER, buildAnswerPrompt, buildReteachPrompt, buildTeachPrompt, buildTutorSystem } from "./teacher";
+import { examTurn } from "./examiner";
 import { routeMessage } from "./router";
 import type { SessionState } from "./state";
 
@@ -91,12 +92,13 @@ export async function studentTurn(
     case "quiz_consent": {
       if (atExamOffer) {
         const first = ctx.exam?.[0];
-        const reply = first
-          ? `מתחילים את מבחן היחידה. בהצלחה!\n\n${renderMcq(first)}`
-          : EXAM_OFFER;
+        if (!first) {
+          // No exam supplied: stay at the offer instead of entering an unanswerable unit_exam.
+          return { state, replies: [EXAM_OFFER], effects: [] };
+        }
         return {
           state: { ...state, phase: "unit_exam", mcqIndex: 0, examAnswers: [] },
-          replies: [reply],
+          replies: [`מתחילים את מבחן היחידה. בהצלחה!\n\n${renderMcq(first)}`],
           effects: [],
         };
       }
@@ -182,4 +184,29 @@ export async function studentTurn(
     turns: [{ role: "user", content: buildAnswerPrompt(target, message) }],
   });
   return { state, replies: [answer], effects: [] };
+}
+
+/** Single entry point for 2B routes. NOTE: studentTurn alone does NOT drive
+ * unit_exam — this facade dispatches exam answers to examTurn. */
+export async function handleTurn(
+  deps: TutorDeps,
+  ctx: TutorCtx,
+  exam: Mcq[],
+  state: SessionState,
+  message: string,
+): Promise<TurnResult & { done?: boolean }> {
+  if (state.phase === "unit_exam") {
+    const routed = await routeMessage(
+      { classify: deps.classify },
+      state,
+      message,
+      exam[state.mcqIndex]?.options.length ?? 0,
+    );
+    if (routed.intent === "mcq_answer" && routed.answerIndex !== undefined) {
+      return examTurn({ gen: deps.gen }, ctx.unit, exam, state, routed.answerIndex);
+    }
+    // Non-answer during an exam: answer briefly, don't advance the exam.
+    return studentTurn(deps, ctx, state, message);
+  }
+  return studentTurn(deps, { ...ctx, exam }, state, message);
 }

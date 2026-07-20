@@ -74,7 +74,7 @@ export type ProgressReadDb = {
     findMany: (args: {
       where: { userId: string; courseSlug: string; status: string };
       select: { conceptId: true; lastReviewedAt: true };
-    }) => Promise<Array<{ conceptId: string; lastReviewedAt?: Date }>>;
+    }) => Promise<Array<{ conceptId: string; lastReviewedAt: Date }>>;
   };
   debtItem: {
     findMany: (args: {
@@ -94,7 +94,12 @@ export async function getUnitProgress(
   userId: string,
   courseSlug: string,
   unit: Unit,
-): Promise<{ passedConceptIds: string[]; openDebtIds: string[]; examPassed: boolean }> {
+): Promise<{
+  passedConceptIds: string[];
+  openDebtIds: string[];
+  examPassed: boolean;
+  passedRows: Array<{ conceptId: string; lastReviewedAt: Date }>;
+}> {
   const unitConceptIds = new Set(unit.concepts.map((c) => c.id));
   const passed = await db.conceptProgress.findMany({
     where: { userId, courseSlug, status: "passed" },
@@ -107,10 +112,14 @@ export async function getUnitProgress(
   const exams = await db.unitExamResult.findMany({
     where: { userId, courseSlug, unitId: unit.id, passed: true },
   });
+  const passedRows = passed
+    .filter((r) => unitConceptIds.has(r.conceptId))
+    .map((r) => ({ conceptId: r.conceptId, lastReviewedAt: r.lastReviewedAt }));
   return {
-    passedConceptIds: passed.map((r) => r.conceptId).filter((id) => unitConceptIds.has(id)),
+    passedConceptIds: passedRows.map((r) => r.conceptId),
     openDebtIds: debt.map((r) => r.conceptId).filter((id) => unitConceptIds.has(id)),
     examPassed: exams.length > 0,
+    passedRows,
   };
 }
 

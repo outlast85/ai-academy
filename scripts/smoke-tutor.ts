@@ -6,7 +6,12 @@ import { makeClassify, makeGen } from "../src/lib/ai/gen";
 import { startTurn, studentTurn } from "../src/lib/engine/tutor";
 import { initialState } from "../src/lib/engine/state";
 
-process.loadEnvFile(".env.local");
+try {
+  process.loadEnvFile(".env.local");
+} catch {
+  console.log("SKIP: no .env.local");
+  process.exit(0);
+}
 
 async function main() {
   if (!process.env.ANTHROPIC_API_KEY) {

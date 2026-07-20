@@ -66,7 +66,12 @@ describe("getUnitProgress", () => {
     const db = fakeDb();
     const unit = { id: "u", concepts: [{ id: "c1" }, { id: "c2" }] } as unknown as Unit;
     const p = await getUnitProgress(db, "u1", "course", unit);
-    expect(p).toEqual({ passedConceptIds: ["c1"], openDebtIds: ["c2"], examPassed: true });
+    expect(p).toEqual({
+      passedConceptIds: ["c1"],
+      openDebtIds: ["c2"],
+      examPassed: true,
+      passedRows: [{ conceptId: "c1", lastReviewedAt: NOW }], // the rows recap needs
+    });
   });
 });
 
