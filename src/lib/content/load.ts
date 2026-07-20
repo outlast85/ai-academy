@@ -14,7 +14,13 @@ export function loadCourses(dir: string = DEFAULT_DIR): Course[] {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
   const courses = files.map((file) => {
     const raw = fs.readFileSync(path.join(dir, file), "utf-8");
-    const parsed = courseSchema.safeParse(JSON.parse(raw));
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch (e) {
+      throw new Error(`Invalid course file ${file}: ${(e as Error).message}`);
+    }
+    const parsed = courseSchema.safeParse(json);
     if (!parsed.success) {
       throw new Error(`Invalid course file ${file}: ${parsed.error.message}`);
     }

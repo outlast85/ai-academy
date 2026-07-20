@@ -23,6 +23,10 @@ describe("content loader", () => {
     expect(() => loadCourses(dirWithOnly("bad.json"))).toThrow(/bad\.json/);
   });
 
+  it("throws with the filename for malformed JSON files", () => {
+    expect(() => loadCourses(dirWithOnly("malformed.json"))).toThrow(/malformed\.json/);
+  });
+
   it("getCourse finds by slug and returns undefined otherwise", () => {
     const dir = dirWithOnly("good.json");
     expect(getCourse("good-course", dir)?.title.en).toBe("Good Course");
