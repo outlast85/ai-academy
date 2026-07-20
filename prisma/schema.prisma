@@ -1,0 +1,38 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          String   @id @default(cuid())
+  clerkId     String   @unique
+  email       String
+  background  String?  // student's field/world — Phase 2 analogy personalization
+  createdAt   DateTime @default(now())
+  enrollments Enrollment[]
+  notifies    NotifyRequest[]
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  userId     String
+  courseSlug String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, courseSlug])
+}
+
+model NotifyRequest {
+  id         String   @id @default(cuid())
+  userId     String
+  courseSlug String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, courseSlug])
+}
