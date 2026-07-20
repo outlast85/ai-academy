@@ -93,7 +93,7 @@ Course: title (he+en), shelf, status (live|coming_soon), description, estimatedH
 └── Units (4-8): goal sentence, estimatedMinutes, exam spec (concepts covered, pass threshold)
     └── Concepts (5-10): teaching notes (the facts the tutor may teach — hallucination fence),
         MCQ bank (3-5 per concept, following teacher MCQ rules),
-        optional exercise (Colab-based, for Python course),
+        optional mission (external-tool exercise — see below),
         optional media (diagram/image; video supported by the schema but none produced for launch)
 ```
 
@@ -102,6 +102,15 @@ Course: title (he+en), shelf, status (live|coming_soon), description, estimatedH
 - **Visual aids:** the content pipeline generates diagrams (SVG/Mermaid → rendered)
   alongside teaching notes; the tutor shows a concept's media inline in the chat at the
   right moment. Reviewed like any content.
+- **Missions (hands-on work in external tools — Colab, Langflow, LangSmith, CLIs):**
+  a concept may carry `mission { tool, task, evidencePrompt, verificationNotes }`.
+  Flow: teach the concept (with our annotated walkthrough images) → tutor sends the
+  student into the real tool with a small concrete task → student pastes back
+  **evidence** (Colab cell output, Langflow's exported flow JSON, trace stats, CLI
+  output) → tutor verifies the evidence against `verificationNotes` and **gates on
+  verified evidence, not self-report** (server-side, like every gate). The Python
+  course's Colab exercises are one case of this. v2: screenshot upload verified by a
+  vision model for tools with nothing paste-able.
 - Content pipeline: agent drafts teaching notes + MCQs + diagrams from the
   loop-engineering KB and current web research; founder + Claude review in Claude Code
   before merge. Git reviews every content change. **Content sourcing rule:** external
