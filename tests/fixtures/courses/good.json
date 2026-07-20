@@ -11,7 +11,16 @@
       "title": "יחידה",
       "goal": "מטרה",
       "estimatedMinutes": 30,
-      "concepts": [{ "id": "c1", "title": "מושג", "teachingNotes": "הערות." }]
+      "concepts": [
+        {
+          "id": "c1",
+          "title": "מושג",
+          "teachingNotes": "הערות.",
+          "mcqs": [
+            { "stem": "מה נכון?", "options": ["לא", "כן", "אולי"], "correctIndex": 1, "why": "כי ככה." }
+          ]
+        }
+      ]
     }
   ]
 }

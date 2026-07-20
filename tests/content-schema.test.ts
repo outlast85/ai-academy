@@ -44,6 +44,12 @@ describe("courseSchema", () => {
     expect(() => courseSchema.parse(bad)).toThrow();
   });
 
+  it("rejects a concept with no MCQs", () => {
+    const bad = structuredClone(validCourse);
+    bad.units[0].concepts[0].mcqs = [];
+    expect(() => courseSchema.parse(bad)).toThrow();
+  });
+
   it("allows a coming_soon course with no units", () => {
     const soon = { ...validCourse, slug: "soon", status: "coming_soon", units: [] };
     expect(courseSchema.parse(soon).units).toEqual([]);
