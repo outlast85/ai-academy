@@ -32,7 +32,7 @@ export async function routeMessage(
 ): Promise<{ intent: Intent; answerIndex?: number }> {
   const text = message.trim().replace(/[?؟!.]+$/, "");
 
-  if (state.phase === "quizzing" || state.phase === "unit_exam") {
+  if (state.phase === "quizzing" || state.phase === "unit_exam" || state.phase === "recap") {
     const num = Number.parseInt(text, 10);
     if (!Number.isNaN(num) && num >= 1 && num <= optionCount) {
       return { intent: "mcq_answer", answerIndex: num - 1 };

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { handleTurn, startTurn, studentTurn, type TutorCtx } from "@/lib/engine/tutor";
+import { buildExam } from "@/lib/engine/examiner";
 import { initialState } from "@/lib/engine/state";
 import { QUIZ_OFFER } from "@/lib/engine/teacher";
 import type { Mcq, Unit } from "@/lib/content/schema";
@@ -163,6 +164,18 @@ describe("handleTurn (phase-dispatch facade)", () => {
     expect(r.state.phase).toBe("unit_exam"); // exam reached studentTurn's ctx
     expect(r.replies[0]).toContain("שאלת מבחן 1?");
   });
+
+  it("consent word mid-exam re-shows the current exam question and preserves answers", async () => {
+    const d = deps();
+    const exam = buildExam(unit);
+    const midExam = { ...initialState(), conceptIndex: 2, phase: "unit_exam" as const, mcqIndex: 1, examAnswers: [1] };
+    const r = await handleTurn(d, ctx, exam, midExam, "כן");
+    expect(r.replies[0]).toContain("אנחנו באמצע המבחן");
+    expect(r.replies[0]).toContain(exam[1].stem);
+    expect(r.state.examAnswers).toEqual([1]); // NOT reset
+    expect(r.state.phase).toBe("unit_exam");
+    expect(d.gen).not.toHaveBeenCalled();
+  });
 });
 
 describe("other intents", () => {
@@ -192,5 +205,37 @@ describe("other intents", () => {
     expect(r.replies[0]).toContain("בוא נחזור לשיעור");
     expect(r.replies[0]).toContain("מושג ראשון");
     expect(d.gen).not.toHaveBeenCalled();
+  });
+});
+
+describe("reteach method ladder wiring", () => {
+  it("repeated wrong answers escalate the teaching method and track the count", async () => {
+    const d = deps("הסבר חוזר");
+    const quizzing = { ...initialState(), phase: "quizzing" as const };
+    const r1 = await studentTurn(d, ctx, quizzing, "1"); // wrong (correct is 2)
+    expect(r1.state.reteachCount).toBe(1);
+    expect(d.gen.mock.calls[0][0].turns.at(-1).content).toContain("זווית אחרת");
+    const r2 = await studentTurn(d, ctx, r1.state, "1"); // wrong again
+    expect(r2.state.reteachCount).toBe(2);
+    expect(d.gen.mock.calls[1][0].turns.at(-1).content).toContain("צעדים קטנים");
+    const r3 = await studentTurn(d, ctx, r2.state, "1"); // still wrong
+    expect(r3.state.reteachCount).toBe(3);
+    expect(d.gen.mock.calls[2][0].turns.at(-1).content).toContain("מה המושג הוא ומה הוא לא");
+  });
+
+  it("passing the concept resets the ladder for the next concept", async () => {
+    const d = deps();
+    const struggling = { ...initialState(), phase: "quizzing" as const, reteachCount: 2 };
+    const r = await studentTurn(d, ctx, struggling, "2"); // correct
+    expect(r.state.reteachCount).toBe(0);
+    expect(r.state.conceptIndex).toBe(1);
+  });
+
+  it("confusion also climbs the ladder", async () => {
+    const d = { gen: vi.fn().mockResolvedValue("הסבר"), classify: vi.fn().mockResolvedValue("confused") };
+    const s = { ...initialState(), phase: "quiz_offer" as const, reteachCount: 1 };
+    const r = await studentTurn(d, ctx, s, "אני לא מבין כלום");
+    expect(r.state.reteachCount).toBe(2);
+    expect(d.gen.mock.calls[0][0].turns.at(-1).content).toContain("צעדים קטנים");
   });
 });

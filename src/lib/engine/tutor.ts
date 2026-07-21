@@ -11,7 +11,6 @@ export type TutorCtx = {
   courseSlug: string;
   certPrep: boolean;
   unit: Unit;
-  studentBackground?: string;
   exam?: Array<{ stem: string; options: string[] }>;
 };
 
@@ -39,7 +38,6 @@ function system(ctx: TutorCtx): string {
   return buildTutorSystem({
     courseTitle: ctx.courseTitle,
     certPrep: ctx.certPrep,
-    studentBackground: ctx.studentBackground,
   });
 }
 
@@ -57,13 +55,99 @@ export async function startTurn(deps: TutorDeps, ctx: TutorCtx, state: SessionSt
   return { state: { ...state, phase: "quiz_offer" }, replies: [reply], effects: [] };
 }
 
+const WARMUP_INTRO = "לפני שממשיכים — חימום קצר על מה שכבר עברנו:";
+const WARMUP_DONE = "החימום הושלם! ממשיכים מאיפה שעצרנו.";
+const EXAM_MIDWAY = "אנחנו באמצע המבחן — בחר תשובה במספר 🙂";
+
+/** Entry into the welcome-back flow. Pure: the route calls buildRecap first,
+ * then hands its reply + queue here. Only queue ids that exist in this unit
+ * survive; an empty (or fully-filtered) queue means no warm-up phase. */
+export function beginRecap(
+  ctx: TutorCtx,
+  state: SessionState,
+  recapReply: string,
+  warmupQueue: string[],
+): TurnResult {
+  const queue = warmupQueue.filter((id) => ctx.unit.concepts.some((c) => c.id === id));
+  if (queue.length === 0) {
+    return { state, replies: [recapReply], effects: [] };
+  }
+  const first = ctx.unit.concepts.find((c) => c.id === queue[0])!;
+  return {
+    state: { ...state, phase: "recap", warmupQueue: queue },
+    replies: [recapReply, `${WARMUP_INTRO}\n\n${renderMcq(first.mcqs[0])}`],
+    effects: [],
+  };
+}
+
+async function resumeAfterWarmup(
+  deps: TutorDeps,
+  ctx: TutorCtx,
+  state: SessionState,
+): Promise<{ state: SessionState; reply: string }> {
+  const cleared: SessionState = { ...state, phase: "quiz_offer", warmupQueue: [] };
+  if (cleared.conceptIndex >= ctx.unit.concepts.length) {
+    return { state: cleared, reply: EXAM_OFFER };
+  }
+  const reply = await teachConcept(deps, ctx, cleared);
+  return { state: cleared, reply };
+}
+
+async function warmupTurn(
+  deps: TutorDeps,
+  ctx: TutorCtx,
+  state: SessionState,
+  message: string,
+): Promise<TurnResult> {
+  // beginRecap filtered the queue against this unit, so the concept exists.
+  const concept = ctx.unit.concepts.find((c) => c.id === state.warmupQueue[0])!;
+  const mcq = concept.mcqs[0];
+  const routed = await routeMessage({ classify: deps.classify }, state, message, mcq.options.length);
+
+  if (routed.intent !== "mcq_answer" || routed.answerIndex === undefined) {
+    // Not an answer: respond briefly from the warm-up concept, keep the MCQ pending.
+    const answer = await deps.gen({
+      system: system(ctx),
+      turns: [{ role: "user", content: buildAnswerPrompt(concept, message) }],
+    });
+    return { state, replies: [answer, renderMcq(mcq)], effects: [] };
+  }
+
+  const picked = mcq.options[routed.answerIndex] ?? "";
+  const correct = routed.answerIndex === mcq.correctIndex;
+  const review = correct
+    ? `**הציון שלך: 1 מתוך 1**\n\nבחרת: "${picked}" → ✅ נכון. ${mcq.why}`
+    : `**הציון שלך: 0 מתוך 1**\n\nבחרת: "${picked}" → ❌. התשובה הנכונה: "${mcq.options[mcq.correctIndex]}". ${mcq.why}`;
+  const effects: Effect[] = correct
+    ? [
+        { kind: "concept_passed", conceptId: concept.id },
+        { kind: "debt_cleared", conceptId: concept.id },
+      ]
+    : [
+        { kind: "concept_failed", conceptId: concept.id },
+        { kind: "debt_logged", conceptId: concept.id },
+      ];
+
+  const rest = state.warmupQueue.slice(1);
+  if (rest.length > 0) {
+    const next = ctx.unit.concepts.find((c) => c.id === rest[0])!;
+    return {
+      state: { ...state, warmupQueue: rest },
+      replies: [review, renderMcq(next.mcqs[0])],
+      effects,
+    };
+  }
+  const resumed = await resumeAfterWarmup(deps, ctx, { ...state, warmupQueue: rest });
+  return { state: resumed.state, replies: [review, `${WARMUP_DONE}\n\n${resumed.reply}`], effects };
+}
+
 async function advanceAfterConcept(
   deps: TutorDeps,
   ctx: TutorCtx,
   state: SessionState,
 ): Promise<{ state: SessionState; reply: string }> {
   const nextIndex = state.conceptIndex + 1;
-  const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer" };
+  const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer", reteachCount: 0 };
   if (nextIndex >= ctx.unit.concepts.length) {
     return { state: next, reply: EXAM_OFFER };
   }
@@ -127,12 +211,13 @@ export async function studentTurn(
       }
       const correct = mcq.options[mcq.correctIndex];
       const review = `**הציון שלך: 0 מתוך 1**\n\nבחרת: "${picked}" → ❌. התשובה הנכונה: "${correct}". ${mcq.why}`;
+      const attempt = state.reteachCount + 1;
       const reteach = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildReteachPrompt(concept, picked) }],
+        turns: [{ role: "user", content: buildReteachPrompt(concept, picked, attempt) }],
       });
       return {
-        state,
+        state: { ...state, reteachCount: attempt },
         replies: [review, reteach, renderMcq(mcq)],
         effects: [{ kind: "concept_failed", conceptId: concept.id }],
       };
@@ -149,12 +234,13 @@ export async function studentTurn(
 
     case "confused": {
       const target = concept ?? ctx.unit.concepts[ctx.unit.concepts.length - 1];
+      const attempt = state.reteachCount + 1;
       const reteach = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildReteachPrompt(target, "לא הבנתי") }],
+        turns: [{ role: "user", content: buildReteachPrompt(target, "לא הבנתי", attempt) }],
       });
       const phase = state.phase === "teaching" ? "quiz_offer" : state.phase;
-      return { state: { ...state, phase }, replies: [reteach], effects: [] };
+      return { state: { ...state, phase, reteachCount: attempt }, replies: [reteach], effects: [] };
     }
 
     case "whats_next": {
@@ -195,6 +281,14 @@ export async function handleTurn(
   state: SessionState,
   message: string,
 ): Promise<TurnResult & { done?: boolean }> {
+  if (state.phase === "recap") {
+    if (state.warmupQueue.length > 0) {
+      return warmupTurn(deps, { ...ctx, exam }, state, message);
+    }
+    // Defensive: recap with nothing queued should never persist, but if it
+    // does, behave like a normal quiz_offer turn.
+    return studentTurn(deps, { ...ctx, exam }, { ...state, phase: "quiz_offer" }, message);
+  }
   if (state.phase === "unit_exam") {
     const routed = await routeMessage(
       { classify: deps.classify },
@@ -205,7 +299,16 @@ export async function handleTurn(
     if (routed.intent === "mcq_answer" && routed.answerIndex !== undefined) {
       return examTurn({ gen: deps.gen }, ctx.unit, exam, state, routed.answerIndex);
     }
-    // Non-answer during an exam: answer briefly, don't advance the exam.
+    if (routed.intent === "quiz_consent") {
+      // Deliberately NOT studentTurn-with-exam: a consent word there would
+      // restart the exam and wipe examAnswers (2A review finding).
+      return {
+        state,
+        replies: [`${EXAM_MIDWAY}\n\n${renderMcq(exam[Math.min(state.mcqIndex, exam.length - 1)])}`],
+        effects: [],
+      };
+    }
+    // Other non-answers during an exam: answer briefly, don't advance the exam.
     return studentTurn(deps, ctx, state, message);
   }
   return studentTurn(deps, { ...ctx, exam }, state, message);

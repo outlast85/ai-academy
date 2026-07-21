@@ -1,4 +1,4 @@
-import { generateText, generateObject } from "ai";
+import { generateText, generateObject, streamText } from "ai";
 import { anthropic } from "@ai-sdk/anthropic";
 import { z } from "zod";
 import { trace } from "./trace";
@@ -37,6 +37,23 @@ export function makeClassify(modelId: string): Classify {
         prompt: message,
       });
       return object.label;
+    });
+}
+
+/** Streaming variant of makeGen: same TextGen contract (resolves the full
+ * text — the engine never sees partials), but tees text deltas to onDelta so
+ * a route can forward them to the browser while the FSM waits for the whole
+ * string. Deterministic engine replies never pass through here. */
+export function makeStreamingGen(modelId: string, onDelta: (text: string) => void): TextGen {
+  return async ({ system, turns }) =>
+    trace("gen", { modelId }, async () => {
+      const result = streamText({
+        model: anthropic(modelId),
+        instructions: system,
+        messages: turns.map((t) => ({ role: t.role, content: t.content })),
+      });
+      for await (const delta of result.textStream) onDelta(delta);
+      return result.text;
     });
 }
 

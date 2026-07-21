@@ -34,3 +34,15 @@ Invalid files fail tests and the build. Only content from these files may be tau
 - Model roles + env overrides: `src/lib/ai/models.ts` (never `claude-fable-*`).
 - Tracing seam: `src/lib/ai/trace.ts` (no-op; LangSmith wires in later).
 - Real-model smoke test: `npm run smoke:tutor` (needs `ANTHROPIC_API_KEY` in `.env.local`).
+
+## Tutor routes + chat UI (Phase 2B)
+
+- Turn API: `POST /api/tutor/turn` — SSE stream (`delta`/`done`/`error` events);
+  all session logic in `src/lib/tutor-turn.ts` (engine via `handleTurn` only).
+- Chat page: `/learn/[courseSlug]` (Clerk-protected; enrollment + unit gates
+  are server-side). No onboarding questions — the app knows nothing personal
+  about the student.
+- Daily cap: `TUTOR_DAILY_CAP` student messages/day (default 200), resets at
+  Israel midnight, counts only user-sent messages.
+- Warm-ups: returning after >24h triggers a recap + up to 2 warm-up MCQs
+  (debt-first) before the lesson resumes.

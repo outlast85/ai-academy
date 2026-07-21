@@ -12,7 +12,7 @@ MCQ → unit exam → gate — with welcome-back recap and warm-up MCQs on retur
 with expanded content for the live agents course.
 
 **In scope:** tutor API route (streaming), RTL chat page + dashboard entry, recap +
-warm-up delivery, onboarding background question, daily message cap, agents-course
+warm-up delivery, daily message cap, agents-course
 content expansion, browser QA, design pass with Gal (final step — UI feel is his gate).
 
 **Out of scope (per parent spec / phase plan):** LangSmith wiring (next phase — needs
@@ -22,7 +22,7 @@ content uses them yet), streaks, billing, BYO keys, spaced repetition.
 ## 2. Turn route
 
 `POST /api/tutor/turn` — the only mutating tutor endpoint. Body:
-`{ courseSlug, start?: true, message?: string }`.
+`{ slug, start?: true, message?: string }`.
 
 Pipeline, in order:
 
@@ -44,7 +44,8 @@ Pipeline, in order:
 7. **Engine** — `start:true` → `startTurn` (or recap flow above); otherwise
    **`handleTurn(deps, ctx, buildExam(unit), state, message)`** — the 2A house rule:
    never `studentTurn` directly, always inject `buildExam` output. `ctx` carries
-   `studentBackground` from `User.background`.
+   no personal data — the tutor knows nothing about the student (owner decision
+   2026-07-21; the original onboarding-background design was removed).
 8. **Persist + effects** — in one transaction *after* the engine succeeds: append the
    user message + tutor replies to `ChatMessage` (engine "assistant" → DB `"tutor"`),
    save new state JSON, bump `lastActiveAt`, run `applyEffects` (the only learning-state
@@ -83,17 +84,16 @@ streaming lives entirely at the seams:
 - Client renders deltas progressively; input is disabled while a turn is in flight
   (also our answer to concurrent-turn races — single-user sessions, accepted risk).
 
-## 5. Chat page + onboarding
+## 5. Chat page
 
 - **`/learn/[courseSlug]`** (protected in `src/proxy.ts`). Server component: auth →
   enrollment check (redirect to course page if not enrolled) → resolve current unit →
   load session history from DB (no extra API) → render the client chat panel.
 - **History note:** the engine never reads chat history (prompts are built from
   content); `ChatMessage` exists purely so the UI can restore the conversation.
-- **Onboarding (parent spec §4):** if `User.background` is null, the page shows a
-  one-field ask before chat starts — «במה אתה עוסק? (כדי שההסברים ידברו בשפה שלך)» —
-  saved via a small server action, then the first turn fires. Skippable; asked again
-  next visit if skipped.
+- **No onboarding questions:** chat starts immediately. The app asks the student
+  nothing personal and stores nothing about them (owner decision 2026-07-21 —
+  removed the original background-question design).
 - **Empty session** → client immediately calls the turn route with `start:true` so the
   tutor speaks first (or recap, if returning).
 - **UI:** RTL chat column, student/tutor bubbles, MCQ text rendered as-is (numbered
@@ -144,7 +144,7 @@ code); `tests/content-real.test.ts` pins updated deliberately.
 1. Engine warm-up delivery + mid-exam fix (pure, test-first)
 2. Streaming gen seam
 3. Turn route (cap, gates, recap, persistence)
-4. Chat page + onboarding + dashboard entry
+4. Chat page + dashboard entry
 5. Content expansion
 6. Browser QA → fix → design pass with Gal → merge
 

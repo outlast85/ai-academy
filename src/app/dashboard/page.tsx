@@ -27,11 +27,23 @@ export default async function DashboardPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {courses.map((course) => (
-            <Link key={course.slug} href={`/courses/${course.slug}`}
-              className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 hover:border-zinc-600">
+            <div key={course.slug} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
               <h3 className="font-semibold">{course.title.he}</h3>
-              <p className="mt-1 text-sm text-zinc-400">ההתקדמות תופיע כאן כשנפתח את הלמידה</p>
-            </Link>
+              <div className="mt-3 flex gap-3">
+                <Link
+                  href={`/learn/${course.slug}`}
+                  className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-zinc-900"
+                >
+                  המשך ללמוד
+                </Link>
+                <Link
+                  href={`/courses/${course.slug}`}
+                  className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300"
+                >
+                  פרטי הקורס
+                </Link>
+              </div>
+            </div>
           ))}
         </div>
       )}

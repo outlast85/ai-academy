@@ -2,7 +2,13 @@
 // (middleware.ts is deprecated — see node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/proxy.md).
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-const isProtected = createRouteMatcher(["/dashboard(.*)", "/api/enroll(.*)", "/api/notify(.*)"]);
+const isProtected = createRouteMatcher([
+  "/dashboard(.*)",
+  "/learn(.*)",
+  "/api/enroll(.*)",
+  "/api/notify(.*)",
+  "/api/tutor(.*)",
+]);
 
 export default clerkMiddleware(async (auth, req) => {
   if (isProtected(req)) await auth.protect();
