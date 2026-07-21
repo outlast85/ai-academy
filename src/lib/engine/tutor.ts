@@ -304,7 +304,7 @@ export async function handleTurn(
       // restart the exam and wipe examAnswers (2A review finding).
       return {
         state,
-        replies: [`${EXAM_MIDWAY}\n\n${renderMcq(exam[state.mcqIndex])}`],
+        replies: [`${EXAM_MIDWAY}\n\n${renderMcq(exam[Math.min(state.mcqIndex, exam.length - 1)])}`],
         effects: [],
       };
     }

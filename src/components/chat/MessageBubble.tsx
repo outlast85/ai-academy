@@ -1,3 +1,14 @@
+// The model occasionally emits stray markdown beyond **bold** (e.g. ATX
+// headings, list markers) even though it's only asked for plain text.
+// Normalize those per-line before rendering so raw `#`/`-` never leak to
+// the student. No markdown library — kept intentionally tiny.
+function normalizeMarkdown(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => line.replace(/^#{1,6}\s+/, "").replace(/^[-*]\s+/, "• "))
+    .join("\n");
+}
+
 // Engine replies use exactly one markdown feature: **bold** (score lines).
 // Render that inline and nothing else — no markdown dependency.
 function renderBold(text: string) {
@@ -20,7 +31,7 @@ export function MessageBubble({ role, content }: { role: string; content: string
             : "max-w-[85%] whitespace-pre-wrap rounded-2xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5"
         }
       >
-        {renderBold(content)}
+        {renderBold(normalizeMarkdown(content))}
       </div>
     </div>
   );

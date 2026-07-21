@@ -12,4 +12,13 @@ describe("MessageBubble", () => {
     const { container } = render(<MessageBubble role="user" content="שאלה" />);
     expect(container.querySelector('[data-role="user"]')).not.toBeNull();
   });
+  it("strips heading markers from streamed model text", () => {
+    render(<MessageBubble role="tutor" content={"# כותרת\nטקסט רגיל"} />);
+    expect(screen.getByText(/כותרת/)).toBeInTheDocument();
+    expect(screen.queryByText(/#/)).toBeNull();
+  });
+  it("renders list markers as bullets", () => {
+    render(<MessageBubble role="tutor" content={"- פריט ראשון"} />);
+    expect(screen.getByText(/• פריט ראשון/)).toBeInTheDocument();
+  });
 });

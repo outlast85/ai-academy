@@ -40,10 +40,18 @@ export async function POST(req: Request) {
   const now = new Date();
   const body = parsed.data;
 
+  let closed = false;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const encoder = new TextEncoder();
-      const send = (event: object) => controller.enqueue(encoder.encode(sseEncode(event)));
+      const send = (event: object) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(sseEncode(event)));
+        } catch {
+          closed = true;
+        }
+      };
       try {
         const deps = {
           gen: makeStreamingGen(models.tutor, (text) => send({ type: "delta", text })),
@@ -77,8 +85,17 @@ export async function POST(req: Request) {
         console.error("tutor turn failed", err);
         send({ type: "error", message: "משהו השתבש. נסו שוב." });
       } finally {
-        controller.close();
+        if (!closed) {
+          try {
+            controller.close();
+          } catch {
+            /* canceled */
+          }
+        }
       }
+    },
+    cancel() {
+      closed = true;
     },
   });
 
