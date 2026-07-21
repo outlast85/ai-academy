@@ -61,11 +61,14 @@ changes everywhere; versioned in git → rollback-able.
 
 Ported rules (each earned by a real correction in /teacher's history):
 
-- **Teach-forward:** explain clearly → one clean takeaway. Not Socratic drilling.
+- **Teach-forward:** a FULL real lesson per concept — step-by-step explanation
+  with one concrete example, ending in one clean takeaway; never a 3-sentence
+  summary that jumps to the quiz (owner rule 2026-07-21). Not Socratic drilling.
   **No analogies, no stories, direct plain explanations only** (owner decision
-  2026-07-21, supersedes the earlier analogy rule). **The app asks the student
-  nothing personal and stores nothing about who they are** — age, occupation,
-  background are none of its business.
+  2026-07-21; note: the explicit ban clause in the teacher rules is load-bearing —
+  deletion-only was tried and the model added analogies on its own). **The app
+  asks the student nothing personal and stores nothing about who they are** —
+  age, occupation, background are none of its business.
 - **ONE new named concept per teaching message.** Never front-load walls of content.
 - **Teach and quiz in SEPARATE turns:** a teaching message ENDS with "שאלות, או מוכן
   לבדיקה?" — the MCQ comes only in the next turn, after the student's green light.
