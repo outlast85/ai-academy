@@ -147,7 +147,7 @@ async function advanceAfterConcept(
   state: SessionState,
 ): Promise<{ state: SessionState; reply: string }> {
   const nextIndex = state.conceptIndex + 1;
-  const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer" };
+  const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer", reteachCount: 0 };
   if (nextIndex >= ctx.unit.concepts.length) {
     return { state: next, reply: EXAM_OFFER };
   }
@@ -211,12 +211,13 @@ export async function studentTurn(
       }
       const correct = mcq.options[mcq.correctIndex];
       const review = `**הציון שלך: 0 מתוך 1**\n\nבחרת: "${picked}" → ❌. התשובה הנכונה: "${correct}". ${mcq.why}`;
+      const attempt = state.reteachCount + 1;
       const reteach = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildReteachPrompt(concept, picked) }],
+        turns: [{ role: "user", content: buildReteachPrompt(concept, picked, attempt) }],
       });
       return {
-        state,
+        state: { ...state, reteachCount: attempt },
         replies: [review, reteach, renderMcq(mcq)],
         effects: [{ kind: "concept_failed", conceptId: concept.id }],
       };
@@ -233,12 +234,13 @@ export async function studentTurn(
 
     case "confused": {
       const target = concept ?? ctx.unit.concepts[ctx.unit.concepts.length - 1];
+      const attempt = state.reteachCount + 1;
       const reteach = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildReteachPrompt(target, "לא הבנתי") }],
+        turns: [{ role: "user", content: buildReteachPrompt(target, "לא הבנתי", attempt) }],
       });
       const phase = state.phase === "teaching" ? "quiz_offer" : state.phase;
-      return { state: { ...state, phase }, replies: [reteach], effects: [] };
+      return { state: { ...state, phase, reteachCount: attempt }, replies: [reteach], effects: [] };
     }
 
     case "whats_next": {

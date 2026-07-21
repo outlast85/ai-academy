@@ -207,3 +207,35 @@ describe("other intents", () => {
     expect(d.gen).not.toHaveBeenCalled();
   });
 });
+
+describe("reteach method ladder wiring", () => {
+  it("repeated wrong answers escalate the teaching method and track the count", async () => {
+    const d = deps("הסבר חוזר");
+    const quizzing = { ...initialState(), phase: "quizzing" as const };
+    const r1 = await studentTurn(d, ctx, quizzing, "1"); // wrong (correct is 2)
+    expect(r1.state.reteachCount).toBe(1);
+    expect(d.gen.mock.calls[0][0].turns.at(-1).content).toContain("זווית אחרת");
+    const r2 = await studentTurn(d, ctx, r1.state, "1"); // wrong again
+    expect(r2.state.reteachCount).toBe(2);
+    expect(d.gen.mock.calls[1][0].turns.at(-1).content).toContain("צעדים קטנים");
+    const r3 = await studentTurn(d, ctx, r2.state, "1"); // still wrong
+    expect(r3.state.reteachCount).toBe(3);
+    expect(d.gen.mock.calls[2][0].turns.at(-1).content).toContain("מה המושג הוא ומה הוא לא");
+  });
+
+  it("passing the concept resets the ladder for the next concept", async () => {
+    const d = deps();
+    const struggling = { ...initialState(), phase: "quizzing" as const, reteachCount: 2 };
+    const r = await studentTurn(d, ctx, struggling, "2"); // correct
+    expect(r.state.reteachCount).toBe(0);
+    expect(r.state.conceptIndex).toBe(1);
+  });
+
+  it("confusion also climbs the ladder", async () => {
+    const d = { gen: vi.fn().mockResolvedValue("הסבר"), classify: vi.fn().mockResolvedValue("confused") };
+    const s = { ...initialState(), phase: "quiz_offer" as const, reteachCount: 1 };
+    const r = await studentTurn(d, ctx, s, "אני לא מבין כלום");
+    expect(r.state.reteachCount).toBe(2);
+    expect(d.gen.mock.calls[0][0].turns.at(-1).content).toContain("צעדים קטנים");
+  });
+});

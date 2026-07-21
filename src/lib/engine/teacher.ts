@@ -13,7 +13,11 @@
 // actually say at work (context, bias, tools...); Hebrew gloss in parentheses
 // whenever it helps; teaching must be ברור ומובן — clarity is an explicit rule.
 
-export const TEACHER_VERSION = 9;
+// v10 (2026-07-22, owner): reteach METHOD LADDER — a student who still
+// doesn't get it receives a different teaching method each attempt
+// (angle → tiny steps + example → is/isn't + ask what's unclear).
+
+export const TEACHER_VERSION = 10;
 
 export const QUIZ_OFFER = "שאלות, או שנעבור לבדיקה?";
 
@@ -49,15 +53,30 @@ export function buildTeachPrompt(concept: { title: string; teachingNotes: string
   ].join("\n\n");
 }
 
+/** Reteach method ladder — a struggling student gets a genuinely DIFFERENT
+ * teaching method each attempt, not the same re-explanation again:
+ * 1st: another angle · 2nd: tiny steps + worked example · 3rd+: is/isn't
+ * contrast + ask which exact part is unclear. (No analogies — house rule.) */
+function reteachMethod(attempt: number): string {
+  if (attempt <= 1) {
+    return "הסבר את המושג שוב בדרך אחרת לגמרי (זווית אחרת). קצר וממוקד במה שפספס.";
+  }
+  if (attempt === 2) {
+    return "ההסבר הקודם לא עבד — החלף שיטת לימוד: פרק את המושג לצעדים קטנים במיוחד, התחל מהצעד הבסיסי ביותר, ולווה כל צעד בדוגמה קונקרטית. אל תחזור על הניסוח הקודם.";
+  }
+  return "גם זה עוד לא הסתדר — החלף שוב שיטה: הסבר מה המושג הוא ומה הוא לא (מול הטעות הנפוצה), ובסוף שאל את התלמיד איזה חלק בדיוק לא ברור לו, כדי שנתמקד רק בו.";
+}
+
 export function buildReteachPrompt(
   concept: { title: string; teachingNotes: string },
   wrongOptionText: string,
+  attempt: number = 1,
 ): string {
   return [
     `התלמיד ענה לא נכון על שאלה במושג "${concept.title}" — הוא בחר: "${wrongOptionText}".`,
     "חומר הלימוד:",
     concept.teachingNotes,
-    "הסבר את המושג שוב בדרך אחרת לגמרי (זווית אחרת). קצר וממוקד במה שפספס. אל תנזוף.",
+    `${reteachMethod(attempt)} אל תנזוף.`,
   ].join("\n\n");
 }
 

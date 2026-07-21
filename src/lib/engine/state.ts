@@ -6,12 +6,16 @@ export const sessionStateSchema = z.object({
   mcqIndex: z.number().int().min(0),
   examAnswers: z.array(z.number().int()),
   warmupQueue: z.array(z.string()),
+  // How many times the CURRENT concept was re-taught (wrong answers +
+  // confusion). Drives the reteach method ladder; resets on advance.
+  // .default(0) keeps states persisted before this field parsing cleanly.
+  reteachCount: z.number().int().min(0).default(0),
 });
 
 export type SessionState = z.infer<typeof sessionStateSchema>;
 
 export function initialState(): SessionState {
-  return { phase: "teaching", conceptIndex: 0, mcqIndex: 0, examAnswers: [], warmupQueue: [] };
+  return { phase: "teaching", conceptIndex: 0, mcqIndex: 0, examAnswers: [], warmupQueue: [], reteachCount: 0 };
 }
 
 export function parseState(json: unknown): SessionState {

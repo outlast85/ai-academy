@@ -45,6 +45,18 @@ describe("teacher config", () => {
     expect(p).toContain("אחרת");                  // explain DIFFERENTLY
   });
 
+  it("reteach method ladder: each attempt switches to a different teaching method", () => {
+    const first = buildReteachPrompt(concept, "טעות", 1);
+    const second = buildReteachPrompt(concept, "טעות", 2);
+    const third = buildReteachPrompt(concept, "טעות", 3);
+    expect(first).toContain("זווית אחרת");
+    expect(second).toContain("צעדים קטנים");       // method 2: tiny steps + example
+    expect(second).toContain("דוגמה קונקרטית");
+    expect(third).toContain("מה המושג הוא ומה הוא לא"); // method 3: is/isn't contrast
+    expect(third).toContain("איזה חלק בדיוק לא ברור");  // + targeted question
+    expect(buildReteachPrompt(concept, "טעות", 5)).toBe(third); // ladder caps at method 3
+  });
+
   it("answer prompt scopes to notes", () => {
     const p = buildAnswerPrompt(concept, "מה זה כלי?");
     expect(p).toContain("מה זה כלי?");
@@ -53,6 +65,6 @@ describe("teacher config", () => {
 
   it("exports the exact quiz-offer string and a version", () => {
     expect(QUIZ_OFFER).toBe("שאלות, או שנעבור לבדיקה?");
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(9);
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(10);
   });
 });
