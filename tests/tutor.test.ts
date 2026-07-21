@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { handleTurn, startTurn, studentTurn, type TutorCtx } from "@/lib/engine/tutor";
+import { buildExam } from "@/lib/engine/examiner";
 import { initialState } from "@/lib/engine/state";
 import { QUIZ_OFFER } from "@/lib/engine/teacher";
 import type { Mcq, Unit } from "@/lib/content/schema";
@@ -162,6 +163,18 @@ describe("handleTurn (phase-dispatch facade)", () => {
     const r = await handleTurn(d, ctx, exam, state, "מוכן");
     expect(r.state.phase).toBe("unit_exam"); // exam reached studentTurn's ctx
     expect(r.replies[0]).toContain("שאלת מבחן 1?");
+  });
+
+  it("consent word mid-exam re-shows the current exam question and preserves answers", async () => {
+    const d = deps();
+    const exam = buildExam(unit);
+    const midExam = { ...initialState(), conceptIndex: 2, phase: "unit_exam" as const, mcqIndex: 1, examAnswers: [1] };
+    const r = await handleTurn(d, ctx, exam, midExam, "כן");
+    expect(r.replies[0]).toContain("אנחנו באמצע המבחן");
+    expect(r.replies[0]).toContain(exam[1].stem);
+    expect(r.state.examAnswers).toEqual([1]); // NOT reset
+    expect(r.state.phase).toBe("unit_exam");
+    expect(d.gen).not.toHaveBeenCalled();
   });
 });
 

@@ -32,6 +32,14 @@ describe("routeMessage deterministic shortcuts", () => {
     expect((await routeMessage({ classify: never }, state, "מה הלאה?", 0)).intent).toBe("whats_next");
   });
 
+  it("parses numeric MCQ answers during recap warm-ups", async () => {
+    const classify = vi.fn();
+    const state = { ...initialState(), phase: "recap" as const, warmupQueue: ["c1"] };
+    const r = await routeMessage({ classify }, state, "2", 3);
+    expect(r).toEqual({ intent: "mcq_answer", answerIndex: 1 });
+    expect(classify).not.toHaveBeenCalled();
+  });
+
   it("delegates free text to the model with the intent labels", async () => {
     const classify = vi.fn().mockResolvedValue("confused");
     const state = { ...initialState(), phase: "teaching" as const };
