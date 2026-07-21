@@ -98,31 +98,32 @@ export function ChatPanel({
         {streaming !== null && (
           <MessageBubble role="tutor" content={streaming.length > 0 ? streaming : "…"} />
         )}
-        {error && <p className="text-sm text-red-400">{error}</p>}
+        {error && <p className="text-sm text-[#ffb3a0]">{error}</p>}
         {phase === "unit_done" && (
           <button
             onClick={() => window.location.reload()}
-            className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-zinc-900"
+            className="rounded bg-[#f7d774] px-4 py-2 text-sm font-bold text-[#24402f]"
           >
             ממשיכים ליחידה הבאה
           </button>
         )}
         <div ref={bottomRef} />
       </div>
-      <div className="flex gap-2 border-t border-zinc-800 pt-3">
+      {/* the composer is a paper note resting on the board's edge */}
+      <div className="flex gap-2 rounded bg-[#fdf7e3] p-2 shadow-lg shadow-black/30">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
           disabled={streaming !== null}
-          placeholder="כתבו הודעה…"
+          placeholder="כתבו הודעה למורה…"
           aria-label="הודעה"
-          className="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none focus:border-zinc-500 disabled:opacity-50"
+          className="flex-1 bg-transparent px-3 py-2 text-[#4a3f28] outline-none placeholder:text-[#4a3f28]/50 disabled:opacity-50"
         />
         <button
           onClick={send}
           disabled={streaming !== null || draft.trim() === ""}
-          className="rounded-lg bg-white px-4 py-2 font-medium text-zinc-900 disabled:opacity-50"
+          className="rounded bg-[#24402f] px-5 py-2 font-medium text-[#f2efe6] disabled:opacity-50"
         >
           שליחה
         </button>
