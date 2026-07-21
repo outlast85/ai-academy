@@ -22,7 +22,7 @@ content uses them yet), streaks, billing, BYO keys, spaced repetition.
 ## 2. Turn route
 
 `POST /api/tutor/turn` — the only mutating tutor endpoint. Body:
-`{ courseSlug, start?: true, message?: string }`.
+`{ slug, start?: true, message?: string }`.
 
 Pipeline, in order:
 
