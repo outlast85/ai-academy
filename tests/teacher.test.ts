@@ -30,7 +30,7 @@ describe("teacher config", () => {
     expect(sys).not.toContain("אנלוגיה אחת");  // the old use-an-analogy instruction is gone
     expect(sys).not.toContain("התלמיד לא סיפר"); // no personalization fallback
     expect(sys).toContain("עד 120 מילים"); // sized lesson: the explicit cap is load-bearing (live-tested)
-    expect(sys).toContain("bias (הטיה)"); // English terms first-use pattern (v7 owner rule)
+    expect(sys).toContain("תמיד באנגלית, בכל פעם"); // English terms EVERY time, never Hebrew-replaced (v9 owner rule)
   });
 
   it("teach prompt injects the notes verbatim and only the notes", () => {
@@ -53,6 +53,6 @@ describe("teacher config", () => {
 
   it("exports the exact quiz-offer string and a version", () => {
     expect(QUIZ_OFFER).toBe("שאלות, או שנעבור לבדיקה?");
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(8);
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(9);
   });
 });
