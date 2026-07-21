@@ -24,10 +24,12 @@ describe("teacher config", () => {
     expect(sys).toContain("ניסוח בסגנון מבחן");
   });
 
-  it("carries no analogy or personalization instructions (owner rule)", () => {
+  it("bans analogies, knows nothing personal, demands full lessons (owner rules)", () => {
     const sys = buildTutorSystem({ courseTitle: "קורס", certPrep: false });
-    expect(sys).not.toContain("אנלוגי");
-    expect(sys).not.toContain("התלמיד לא סיפר");
+    expect(sys).toContain("בלי אנלוגיות");     // ban is load-bearing: deletion-only was tried, model analogized anyway
+    expect(sys).not.toContain("אנלוגיה אחת");  // the old use-an-analogy instruction is gone
+    expect(sys).not.toContain("התלמיד לא סיפר"); // no personalization fallback
+    expect(sys).toContain("שיעור אמיתי");      // full lesson, not a 3-sentence summary
   });
 
   it("teach prompt injects the notes verbatim and only the notes", () => {
@@ -50,6 +52,6 @@ describe("teacher config", () => {
 
   it("exports the exact quiz-offer string and a version", () => {
     expect(QUIZ_OFFER).toBe("שאלות, או שנעבור לבדיקה?");
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(3);
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(4);
   });
 });
