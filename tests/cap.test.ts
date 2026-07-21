@@ -23,6 +23,14 @@ describe("israelMidnight", () => {
     const m = israelMidnight(new Date("2026-07-20T21:30:00.000Z"));
     expect(m.toISOString()).toBe("2026-07-20T21:00:00.000Z");
   });
+  it("spring-forward day (2026-03-27, 23h day): midnight is Mar 26 22:00Z", () => {
+    const m = israelMidnight(new Date("2026-03-27T07:00:00.000Z"));
+    expect(m.toISOString()).toBe("2026-03-26T22:00:00.000Z");
+  });
+  it("fall-back day (2026-10-25, 25h day): midnight is Oct 24 21:00Z", () => {
+    const m = israelMidnight(new Date("2026-10-25T12:00:00.000Z"));
+    expect(m.toISOString()).toBe("2026-10-24T21:00:00.000Z");
+  });
 });
 
 describe("isCapped", () => {
