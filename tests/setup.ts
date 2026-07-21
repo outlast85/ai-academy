@@ -11,3 +11,9 @@ afterEach(cleanup);
 vi.mock("next/font/google", () => ({
   Heebo: () => ({ className: "font-heebo" }),
 }));
+
+// jsdom doesn't implement scrollIntoView; ChatPanel's auto-scroll-to-bottom
+// effect calls it on every message, so tests need a no-op stub.
+if (!window.HTMLElement.prototype.scrollIntoView) {
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+}
