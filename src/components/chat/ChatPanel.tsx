@@ -118,6 +118,7 @@ export function ChatPanel({
           disabled={streaming !== null}
           placeholder="כתבו הודעה למורה…"
           aria-label="הודעה"
+          dir="auto"
           className="flex-1 bg-transparent px-3 py-2 text-[#4a3f28] outline-none placeholder:text-[#4a3f28]/50 disabled:opacity-50"
         />
         <button

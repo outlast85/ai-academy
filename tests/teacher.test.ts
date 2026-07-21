@@ -53,6 +53,6 @@ describe("teacher config", () => {
 
   it("exports the exact quiz-offer string and a version", () => {
     expect(QUIZ_OFFER).toBe("שאלות, או שנעבור לבדיקה?");
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(7);
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(8);
   });
 });
