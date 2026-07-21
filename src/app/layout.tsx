@@ -4,6 +4,7 @@ import { Heebo } from "next/font/google";
 import { ClerkProvider, Show, SignInButton, UserButton } from "@clerk/nextjs";
 import { heIL } from "@clerk/localizations";
 import Link from "next/link";
+import { chalkTitle } from "@/lib/fonts";
 import "./globals.css";
 
 const heebo = Heebo({ subsets: ["hebrew", "latin"] });
@@ -17,18 +18,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <ClerkProvider localization={heIL}>
       <html lang="he" dir="rtl">
-        <body className={`${heebo.className} min-h-screen bg-zinc-950 text-zinc-100 antialiased`}>
+        <body className={`${heebo.className} min-h-screen bg-room text-chalk antialiased`}>
           <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-            <Link href="/" className="text-lg font-bold">AI Academy</Link>
+            <Link href="/" className={`${chalkTitle.className} text-3xl`}>
+              AI Academy<span className="text-chalk-yellow">.</span>
+            </Link>
             <nav className="flex items-center gap-4">
-              <Link href="/catalog" className="text-sm text-zinc-300 hover:text-white">הקורסים</Link>
+              <Link href="/catalog" className="text-sm text-chalk-dim hover:text-chalk">הקורסים</Link>
               <Show when="signed-in">
-                <Link href="/dashboard" className="text-sm text-zinc-300 hover:text-white">האזור שלי</Link>
+                <Link href="/dashboard" className="text-sm text-chalk-dim hover:text-chalk">האזור שלי</Link>
                 <UserButton />
               </Show>
               <Show when="signed-out">
                 <SignInButton mode="modal">
-                  <button className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-zinc-900">התחברות</button>
+                  <button className="rounded bg-chalk-yellow px-3 py-1.5 text-sm font-bold text-board-deep">התחברות</button>
                 </SignInButton>
               </Show>
             </nav>

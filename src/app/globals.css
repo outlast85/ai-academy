@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* Chalkboard design tokens («הלוח», owner-picked direction) — usable as
+   Tailwind utilities: bg-board, text-chalk, bg-note, border-wood, etc. */
+@theme {
+  --color-room: #383430;        /* the classroom wall behind the boards */
+  --color-board: #2c4a3c;       /* green chalkboard surface */
+  --color-board-deep: #24402f;  /* darker board (buttons, edges) */
+  --color-chalk: #f2efe6;       /* white chalk text */
+  --color-chalk-dim: #cfd8cc;   /* faded chalk (secondary text) */
+  --color-chalk-yellow: #f7d774;/* yellow chalk (emphasis, actions) */
+  --color-wood: #9a6b43;        /* frame wood */
+  --color-wood-dark: #7d5433;   /* frame wood shadow */
+  --color-note: #fdf7e3;        /* paper note (student surfaces) */
+  --color-note-ink: #4a3f28;    /* ink on paper notes */
+}
+
 /* English technical terms & code render LTR inside RTL text */
 code, pre, .ltr {
   direction: ltr;

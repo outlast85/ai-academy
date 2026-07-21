@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { chalkTitle } from "@/lib/fonts";
 import { getCourse } from "@/lib/content/load";
 import { db } from "@/lib/db";
 import { getOrCreateUser } from "@/lib/users";
@@ -22,26 +23,27 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold">{course.title.he}</h1>
-        <p className="ltr text-sm text-zinc-500">{course.title.en}</p>
-        <p className="mt-3 max-w-2xl text-zinc-300">{course.description}</p>
-        <p className="mt-2 text-sm text-zinc-400">זמן משוער: ~{course.estimatedHours} שעות</p>
+        <h1 className={`${chalkTitle.className} text-5xl`}>{course.title.he}</h1>
+        <div className="mt-1 h-1 w-24 rounded-full bg-chalk-yellow/85" />
+        <p className="ltr mt-2 text-sm text-chalk-dim/70">{course.title.en}</p>
+        <p className="mt-3 max-w-2xl font-light text-chalk-dim">{course.description}</p>
+        <p className="mt-2 text-sm text-chalk-dim/80">זמן משוער: ~{course.estimatedHours} שעות</p>
         <div className="mt-5">
           <EnrollButton slug={course.slug} enrolled={enrolled} />
         </div>
       </div>
 
       <section>
-        <h2 className="mb-4 text-xl font-semibold">תוכנית הלימודים</h2>
+        <h2 className="mb-4 inline-block border-b-2 border-chalk-yellow/80 pb-1 text-xl font-semibold text-chalk">תוכנית הלימודים</h2>
         <ol className="space-y-3">
           {course.units.map((unit, i) => (
-            <li key={unit.id} className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4">
+            // syllabus units = lined paper pages pinned under the title
+            <li key={unit.id} className="rounded-sm bg-note p-4 text-note-ink shadow-md shadow-black/30">
               <div className="flex items-center justify-between">
                 <h3 className="font-medium">יחידה {i + 1}: {unit.title}</h3>
-                <span className="text-xs text-zinc-500">~{unit.estimatedMinutes} דקות · {unit.concepts.length} מושגים</span>
+                <span className="text-xs text-note-ink/60">~{unit.estimatedMinutes} דקות · {unit.concepts.length} מושגים</span>
               </div>
-              <p className="mt-1 text-sm text-zinc-400">{unit.goal}</p>
-              <span className="mt-2 inline-block text-xs text-zinc-500">הלמידה עם המורה — בקרוב</span>
+              <p className="mt-1 text-sm text-note-ink/80">{unit.goal}</p>
             </li>
           ))}
         </ol>
