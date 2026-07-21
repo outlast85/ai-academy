@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { applyEffects, getUnitProgress, stalestPassed } from "@/lib/progress";
-import type { Unit } from "@/lib/content/schema";
+import { applyEffects, getUnitProgress, resolveCurrentUnit, stalestPassed } from "@/lib/progress";
+import type { Course, Unit } from "@/lib/content/schema";
 
 const NOW = new Date("2026-07-21T00:00:00Z");
 
@@ -72,6 +72,32 @@ describe("getUnitProgress", () => {
       examPassed: true,
       passedRows: [{ conceptId: "c1", lastReviewedAt: NOW }], // the rows recap needs
     });
+  });
+});
+
+describe("resolveCurrentUnit", () => {
+  const course = {
+    slug: "course",
+    units: [{ id: "u1" }, { id: "u2" }],
+  } as unknown as Course;
+  function examDb(passedUnits: string[]) {
+    return {
+      unitExamResult: {
+        findMany: async (args: { where: { unitId: string } }) =>
+          passedUnits.includes(args.where.unitId) ? [{ passed: true }] : [],
+      },
+    };
+  }
+  it("returns the first unit with no passing exam", async () => {
+    const r = await resolveCurrentUnit(examDb([]), "u", course);
+    expect(r).toEqual({ kind: "unit", unit: course.units[0], index: 0 });
+  });
+  it("skips passed units", async () => {
+    const r = await resolveCurrentUnit(examDb(["u1"]), "u", course);
+    expect(r).toEqual({ kind: "unit", unit: course.units[1], index: 1 });
+  });
+  it("course_done when every unit is passed", async () => {
+    expect(await resolveCurrentUnit(examDb(["u1", "u2"]), "u", course)).toEqual({ kind: "course_done" });
   });
 });
 

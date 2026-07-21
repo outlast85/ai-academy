@@ -1,4 +1,4 @@
-import type { Unit } from "./content/schema";
+import type { Course, Unit } from "./content/schema";
 
 export type Effect =
   | { kind: "concept_passed"; conceptId: string }
@@ -121,6 +121,24 @@ export async function getUnitProgress(
     examPassed: exams.length > 0,
     passedRows,
   };
+}
+
+export type ExamReadDb = Pick<ProgressReadDb, "unitExamResult">;
+
+/** Server-authoritative unit gate: the current unit is the first one without
+ * a passing exam result. Unit N+1 is unreachable until unit N is passed. */
+export async function resolveCurrentUnit(
+  db: ExamReadDb,
+  userId: string,
+  course: Course,
+): Promise<{ kind: "unit"; unit: Unit; index: number } | { kind: "course_done" }> {
+  for (const [index, unit] of course.units.entries()) {
+    const passed = await db.unitExamResult.findMany({
+      where: { userId, courseSlug: course.slug, unitId: unit.id, passed: true },
+    });
+    if (passed.length === 0) return { kind: "unit", unit, index };
+  }
+  return { kind: "course_done" };
 }
 
 export function stalestPassed(
