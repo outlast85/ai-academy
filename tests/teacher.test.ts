@@ -29,7 +29,7 @@ describe("teacher config", () => {
     expect(sys).toContain("בלי אנלוגיות");     // ban is load-bearing: deletion-only was tried, model analogized anyway
     expect(sys).not.toContain("אנלוגיה אחת");  // the old use-an-analogy instruction is gone
     expect(sys).not.toContain("התלמיד לא סיפר"); // no personalization fallback
-    expect(sys).toContain("שתיים-שלוש פסקאות"); // sized lesson: not a summary, not a lecture
+    expect(sys).toContain("עד 120 מילים"); // sized lesson: the explicit cap is load-bearing (live-tested)
   });
 
   it("teach prompt injects the notes verbatim and only the notes", () => {
@@ -52,6 +52,6 @@ describe("teacher config", () => {
 
   it("exports the exact quiz-offer string and a version", () => {
     expect(QUIZ_OFFER).toBe("שאלות, או שנעבור לבדיקה?");
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(5);
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(6);
   });
 });
