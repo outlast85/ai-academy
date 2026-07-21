@@ -105,7 +105,7 @@ describe("runTutorTurn", () => {
     expect(r.userMessage).toBeNull();
     expect(r.result.replies[0]).toContain("שיעור ראשון");
     expect(r.result.state.phase).toBe("quiz_offer");
-    expect(d.gen.mock.calls[0][0].system).toContain("בלי אנלוגיות");
+    expect(d.gen.mock.calls[0][0].system).not.toContain("אנלוגי");
   });
 
   it("start with history but no gap → noop", async () => {
