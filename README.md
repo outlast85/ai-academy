@@ -40,7 +40,8 @@ Invalid files fail tests and the build. Only content from these files may be tau
 - Turn API: `POST /api/tutor/turn` — SSE stream (`delta`/`done`/`error` events);
   all session logic in `src/lib/tutor-turn.ts` (engine via `handleTurn` only).
 - Chat page: `/learn/[courseSlug]` (Clerk-protected; enrollment + unit gates
-  are server-side). Onboarding asks the student's background once (skippable).
+  are server-side). No onboarding questions — the app knows nothing personal
+  about the student.
 - Daily cap: `TUTOR_DAILY_CAP` student messages/day (default 200), resets at
   Israel midnight, counts only user-sent messages.
 - Warm-ups: returning after >24h triggers a recap + up to 2 warm-up MCQs

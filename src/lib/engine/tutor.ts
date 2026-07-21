@@ -11,7 +11,6 @@ export type TutorCtx = {
   courseSlug: string;
   certPrep: boolean;
   unit: Unit;
-  studentBackground?: string;
   exam?: Array<{ stem: string; options: string[] }>;
 };
 
@@ -39,7 +38,6 @@ function system(ctx: TutorCtx): string {
   return buildTutorSystem({
     courseTitle: ctx.courseTitle,
     certPrep: ctx.certPrep,
-    studentBackground: ctx.studentBackground,
   });
 }
 

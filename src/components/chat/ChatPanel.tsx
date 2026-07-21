@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MessageBubble } from "./MessageBubble";
-import { BackgroundForm } from "./BackgroundForm";
 
 type Msg = { role: string; content: string };
 type SseEvent =
@@ -14,12 +13,10 @@ export function ChatPanel({
   slug,
   initialMessages,
   autoStart,
-  needsBackground,
 }: {
   slug: string;
   initialMessages: Msg[];
   autoStart: boolean;
-  needsBackground: boolean;
 }) {
   const [messages, setMessages] = useState<Msg[]>(initialMessages);
   const [draft, setDraft] = useState("");
@@ -28,7 +25,6 @@ export function ChatPanel({
   const [streaming, setStreaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<string | null>(null);
-  const [askBackground, setAskBackground] = useState(needsBackground);
   const started = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -74,12 +70,12 @@ export function ChatPanel({
   }
 
   useEffect(() => {
-    if (autoStart && !askBackground && !started.current) {
+    if (autoStart && !started.current) {
       started.current = true;
       void runTurn({ slug, start: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoStart, askBackground]);
+  }, [autoStart]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -92,8 +88,6 @@ export function ChatPanel({
     setDraft("");
     void runTurn({ slug, message: text });
   }
-
-  if (askBackground) return <BackgroundForm onDone={() => setAskBackground(false)} />;
 
   return (
     <div className="flex h-[70vh] flex-col">

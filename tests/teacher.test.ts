@@ -24,9 +24,11 @@ describe("teacher config", () => {
     expect(sys).toContain("ניסוח בסגנון מבחן");
   });
 
-  it("personalizes analogies from student background", () => {
-    const sys = buildTutorSystem({ courseTitle: "קורס", certPrep: false, studentBackground: "שף במסעדה" });
-    expect(sys).toContain("שף במסעדה");
+  it("forbids analogies and personal questions (v2 owner rule)", () => {
+    const sys = buildTutorSystem({ courseTitle: "קורס", certPrep: false });
+    expect(sys).toContain("בלי אנלוגיות");
+    expect(sys).toContain("שאלות אישיות");
+    expect(sys).not.toContain("אנלוגיה אחת");
   });
 
   it("teach prompt injects the notes verbatim and only the notes", () => {
@@ -49,6 +51,6 @@ describe("teacher config", () => {
 
   it("exports the exact quiz-offer string and a version", () => {
     expect(QUIZ_OFFER).toBe("שאלות, או שנעבור לבדיקה?");
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(1);
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(2);
   });
 });

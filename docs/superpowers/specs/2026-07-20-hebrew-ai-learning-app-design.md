@@ -61,9 +61,11 @@ changes everywhere; versioned in git → rollback-able.
 
 Ported rules (each earned by a real correction in /teacher's history):
 
-- **Teach-forward:** explain clearly → one analogy from the STUDENT's world → one clean
-  takeaway. Not Socratic drilling. Onboarding asks each student's background/field so
-  the tutor personalizes analogies (generalizes "analogy from HIS world").
+- **Teach-forward:** explain clearly → one clean takeaway. Not Socratic drilling.
+  **No analogies, no stories, direct plain explanations only** (owner decision
+  2026-07-21, supersedes the earlier analogy rule). **The app asks the student
+  nothing personal and stores nothing about who they are** — age, occupation,
+  background are none of its business.
 - **ONE new named concept per teaching message.** Never front-load walls of content.
 - **Teach and quiz in SEPARATE turns:** a teaching message ENDS with "שאלות, או מוכן
   לבדיקה?" — the MCQ comes only in the next turn, after the student's green light.
@@ -181,8 +183,9 @@ teacher design, eval design) — highest leverage, zero app cost.
   ever needed) so moving to a flat-price VPS is a one-day job when real traffic makes
   flat pricing cheaper than usage pricing. NOT the home 5090 machine as web server
   (residential uptime/security).
-- **Data model (Prisma):** `User` (Clerk; + background/field for analogy
-  personalization), `Enrollment`, `ConceptProgress` (passed/failed, attempts,
+- **Data model (Prisma):** `User` (Clerk; the dormant `background` column is
+  unused — personalization was removed 2026-07-21, drop it in a future
+  migration), `Enrollment`, `ConceptProgress` (passed/failed, attempts,
   lastReviewedAt — drives stalest-first warm-ups), `DebtItem` (skipped/missed concepts
   feeding warm-ups), `UnitExamResult`, `ChatSession` (per unit, last-active timestamp
   for recap), `NotifyRequest`, `Subscription` (reserved, unused in v1).

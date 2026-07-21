@@ -29,7 +29,7 @@ const course = {
   ],
 } as unknown as Course;
 
-const user = { id: "user1", background: "מסעדנות" };
+const user = { id: "user1" };
 const now = new Date("2026-07-21T10:00:00.000Z");
 
 type FakeDbOpts = {
@@ -96,7 +96,7 @@ describe("runTutorTurn", () => {
     expect(d.classify).not.toHaveBeenCalled();
   });
 
-  it("start on an empty session → startTurn teaches concept 0 with the student's background", async () => {
+  it("start on an empty session → startTurn teaches concept 0; system knows nothing personal", async () => {
     const db = fakeDb({ hasHistory: false });
     const d = deps("שיעור ראשון");
     const r = await runTutorTurn({ deps: d, db, user, course, body: { slug: "course", start: true }, now, cap: 200 });
@@ -105,7 +105,7 @@ describe("runTutorTurn", () => {
     expect(r.userMessage).toBeNull();
     expect(r.result.replies[0]).toContain("שיעור ראשון");
     expect(r.result.state.phase).toBe("quiz_offer");
-    expect(d.gen.mock.calls[0][0].system).toContain("מסעדנות");
+    expect(d.gen.mock.calls[0][0].system).toContain("בלי אנלוגיות");
   });
 
   it("start with history but no gap → noop", async () => {

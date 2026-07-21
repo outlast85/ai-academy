@@ -46,7 +46,7 @@ export type TurnOutcome =
 export async function runTutorTurn(opts: {
   deps: TutorDeps;
   db: TurnDb;
-  user: { id: string; background: string | null };
+  user: { id: string };
   course: Course;
   body: { slug: string; start?: boolean; message?: string };
   now: Date;
@@ -67,7 +67,6 @@ export async function runTutorTurn(opts: {
     courseSlug: course.slug,
     certPrep: course.shelf === "cert",
     unit,
-    studentBackground: user.background ?? undefined,
   };
   const exam = buildExam(unit);
 

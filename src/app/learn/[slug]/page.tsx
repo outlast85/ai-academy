@@ -47,7 +47,6 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
         slug={course.slug}
         initialMessages={messages}
         autoStart={messages.length === 0 || recapDue}
-        needsBackground={user.background === null}
       />
     </div>
   );
