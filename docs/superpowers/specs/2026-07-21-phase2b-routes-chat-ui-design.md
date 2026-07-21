@@ -65,8 +65,9 @@ engine tests with fake deps. `teacher.ts` rules/copy are untouched — no
 `TEACHER_VERSION` bump.
 
 Also fixed here (2A final-review known edge): a stray consent word mid-exam currently
-shows the EXAM_OFFER text because the facade's exam fallback path drops `exam` from
-`ctx` — pass it through.
+shows the EXAM_OFFER text. Handled explicitly — consent mid-exam re-shows the current
+exam question. (Passing `exam` into the fallback path instead would let a consent word
+restart the exam and wipe its answers.)
 
 ## 4. Streaming
 
