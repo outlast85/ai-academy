@@ -150,6 +150,15 @@ Course: title (he+en), shelf, status (live|coming_soon), description, estimatedH
 
 ## 7. Models (bake-off-decided; owner rule: no Fable in the app's API)
 
+> **Owner decision 2026-07-22: the pre-launch bake-off is CANCELLED.** One
+> smart model teaches — Sonnet 5 (the live default) stays. Reasoning: the
+> long-run cost plan is the answer shelf (save + reuse teacher answers, see
+> `2026-07-22-answer-shelf-post-launch-idea.md`), which makes the teacher
+> model's per-call price irrelevant; testing generators is wasted money/time.
+> Model tests, if ever, target the small models (router, answer-picker) when
+> the shelf is built. The table below is kept as historical context; the
+> no-Fable owner rule stands.
+
 **Owner decision (2026-07-20):** Claude Fable 5 is NOT used by the app's API at any
 role. Fable contributes through Claude Code sessions only (curriculum authoring,
 teacher design, eval design) — highest leverage, zero app cost.

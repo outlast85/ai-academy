@@ -1,5 +1,14 @@
 # Model Bake-off Harness — design (2026-07-22)
 
+**CANCELLED by owner, same day (2026-07-22). Never built.** Owner reasoning:
+the long-run cost strategy is the answer shelf (save + reuse answers), which
+makes the smart model's per-call price irrelevant — so a generator bake-off
+buys nothing. One smart model (Sonnet 5, already live) stays the teacher.
+Model testing, if ever needed, applies to the *small* models (router,
+answer-picker) when the shelf is built — see
+`2026-07-22-answer-shelf-post-launch-idea.md`. Kept for the harness design
+in case that day comes.
+
 Implements spec §7 of `2026-07-20-hebrew-ai-learning-app-design.md`: launch
 models are decided by a blind Hebrew bake-off, not by brand. This doc designs
 the harness that runs it. The founder makes the final pick from the scoreboard
