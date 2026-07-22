@@ -8,7 +8,7 @@ export function EnrollButton({ slug, enrolled }: { slug: string; enrolled: boole
   const router = useRouter();
 
   if (enrolled) {
-    return <span className="rounded-lg bg-emerald-900/50 px-4 py-2 text-emerald-300">רשומים לקורס ✓</span>;
+    return <span className="rounded bg-board-deep px-4 py-2 text-chalk-yellow">רשומים לקורס ✓</span>;
   }
 
   async function enroll() {
@@ -26,7 +26,7 @@ export function EnrollButton({ slug, enrolled }: { slug: string; enrolled: boole
     <button
       onClick={enroll}
       disabled={busy}
-      className="rounded-lg bg-white px-4 py-2 font-medium text-zinc-900 disabled:opacity-50"
+      className="rounded bg-chalk-yellow px-4 py-2 font-bold text-board-deep disabled:opacity-50"
     >
       {busy ? "נרשמים..." : "הרשמה לקורס"}
     </button>

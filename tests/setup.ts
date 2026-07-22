@@ -10,6 +10,7 @@ afterEach(cleanup);
 // so tests need a stub that mimics the font loader's return shape.
 vi.mock("next/font/google", () => ({
   Heebo: () => ({ className: "font-heebo" }),
+  Amatic_SC: () => ({ className: "font-amatic" }),
 }));
 
 // jsdom doesn't implement scrollIntoView; ChatPanel's auto-scroll-to-bottom

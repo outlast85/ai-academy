@@ -16,13 +16,13 @@ export function NotifyButton({ slug }: { slug: string }) {
   }
 
   if (state === "done") {
-    return <span className="text-sm text-emerald-300">נעדכן אתכם כשהקורס ייפתח ✓</span>;
+    return <span className="text-sm text-chalk-yellow">נעדכן אתכם כשהקורס ייפתח ✓</span>;
   }
   return (
     <button
       onClick={notify}
       disabled={state === "busy"}
-      className="rounded-lg border border-zinc-600 px-3 py-1.5 text-sm text-zinc-200 hover:border-zinc-400 disabled:opacity-50"
+      className="rounded border border-chalk-dim/40 px-3 py-1.5 text-sm text-chalk-dim hover:text-chalk disabled:opacity-50"
     >
       עדכנו אותי
     </button>

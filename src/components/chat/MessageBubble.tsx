@@ -30,9 +30,9 @@ export function MessageBubble({ role, content }: { role: string; content: string
         className={
           isUser
             ? // student messages = paper notes handed to the teacher
-              "max-w-[85%] -rotate-1 whitespace-pre-wrap rounded-sm bg-[#fdf7e3] px-5 py-2 text-[#4a3f28] shadow-lg shadow-black/30 [unicode-bidi:plaintext]"
+              "max-w-[85%] -rotate-1 whitespace-pre-wrap rounded-sm bg-note px-5 py-2 text-note-ink shadow-lg shadow-black/30 [unicode-bidi:plaintext]"
             : // tutor writes in chalk directly on the board; bold = yellow chalk
-              "max-w-[85%] whitespace-pre-wrap font-light leading-relaxed text-[#f2efe6] [unicode-bidi:plaintext] [&_strong]:font-semibold [&_strong]:text-[#f7d774]"
+              "max-w-[85%] whitespace-pre-wrap font-light leading-relaxed text-chalk [unicode-bidi:plaintext] [&_strong]:font-semibold [&_strong]:text-chalk-yellow"
         }
       >
         {renderBold(normalizeMarkdown(content))}

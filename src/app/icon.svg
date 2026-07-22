@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- AI Academy favicon: a framed chalkboard with two chalk lines -->
+  <rect width="64" height="64" rx="12" fill="#9a6b43"/>
+  <rect x="7" y="7" width="50" height="50" rx="6" fill="#2c4a3c"/>
+  <path d="M17 26h30" stroke="#f2efe6" stroke-width="5" stroke-linecap="round"/>
+  <path d="M17 39h19" stroke="#f7d774" stroke-width="5" stroke-linecap="round"/>
+</svg>
