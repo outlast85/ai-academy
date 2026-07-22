@@ -17,25 +17,27 @@ import type { ChatTurn, Classify, TextGen } from "./models";
 
 export function makeGen(modelId: string): TextGen {
   return async ({ system, turns }) =>
-    trace("gen", { modelId }, async () => {
-      const { text } = await generateText({
+    trace("gen", { modelId }, async (record) => {
+      const { text, usage } = await generateText({
         model: anthropic(modelId),
         instructions: system,
         messages: turns.map((t) => ({ role: t.role, content: t.content })),
       });
+      record?.({ input: { system, turns }, output: text, usage });
       return text;
     });
 }
 
 export function makeClassify(modelId: string): Classify {
   return async ({ system, message, labels }) =>
-    trace("classify", { modelId }, async () => {
-      const { object } = await generateObject({
+    trace("classify", { modelId }, async (record) => {
+      const { object, usage } = await generateObject({
         model: anthropic(modelId),
         instructions: system,
         schema: z.object({ label: z.enum(labels as [string, ...string[]]) }),
         prompt: message,
       });
+      record?.({ input: { system, message, labels }, output: object.label, usage });
       return object.label;
     });
 }
@@ -46,14 +48,16 @@ export function makeClassify(modelId: string): Classify {
  * string. Deterministic engine replies never pass through here. */
 export function makeStreamingGen(modelId: string, onDelta: (text: string) => void): TextGen {
   return async ({ system, turns }) =>
-    trace("gen", { modelId }, async () => {
+    trace("gen", { modelId }, async (record) => {
       const result = streamText({
         model: anthropic(modelId),
         instructions: system,
         messages: turns.map((t) => ({ role: t.role, content: t.content })),
       });
       for await (const delta of result.textStream) onDelta(delta);
-      return result.text;
+      const [text, usage] = await Promise.all([result.text, result.usage]);
+      record?.({ input: { system, turns }, output: text, usage });
+      return text;
     });
 }
 
