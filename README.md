@@ -3,6 +3,13 @@
 Hebrew-first AI learning app — an AI tutor teaching with the verified Teacher loop.
 Spec: `docs/superpowers/specs/2026-07-20-hebrew-ai-learning-app-design.md`.
 
+
+## Deploys
+
+Push to `master` → GitHub Actions runs the full test suite → only a green suite
+deploys to Vercel production (`.github/workflows/deploy.yml`). Never deploy from
+a local CLI.
+
 ## Setup
 
 1. `npm install`

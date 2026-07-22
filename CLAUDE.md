@@ -32,7 +32,7 @@ AI Academy (working name): a Hebrew-first web app where an AI tutor teaches AI c
 
 **Engine (`src/lib/engine/`) — a pure state machine with injected models.** Model access exists only as two injected function types, `TextGen` and `Classify` (`src/lib/ai/models.ts`). The **only** file that imports the AI SDK is `src/lib/ai/gen.ts`; everything else receives fakes in tests, which is why the suite is deterministic. Every model call goes through the `trace()` seam (`src/lib/ai/trace.ts` — wired to LangSmith via plain REST, no SDK dep; env-gated on `LANGSMITH_API_KEY` so tests stay offline. Gotcha: the org-scoped key 403s without the `x-tenant-id` workspace header — `LANGSMITH_WORKSPACE_ID` in `.env.local`; key backup at `~/.langsmith-api-key`). Time is always a `now: Date` parameter — no `Date.now()` inside the engine.
 
-- `teacher.ts` — the global teacher config (persona + teaching rules, `TEACHER_VERSION`), a port of the founder's /teacher skill. **This is the most product-critical file in the repo.** Its Hebrew strings are final product copy pinned by tests; rule changes must bump the version and pass `tests/teacher.test.ts`.
+- `teacher.ts` — the global teacher config (persona + teaching rules, `TEACHER_VERSION`, currently v11). **This is the most product-critical file in the repo.** Its Hebrew strings are final product copy pinned by tests; rule changes must bump the version and pass `tests/teacher.test.ts`. **Owner rules baked in — do not relitigate:** NO analogies/stories in any reply (the explicit ban clause is load-bearing — deletion-only was tried and the model analogized on its own); NO personalization or personal questions (the app knows nothing about the student; `User.background` is a dormant column); lessons capped at 120 words (the numeric cap is load-bearing, prose sizing failed); professional terms in English every time; reteach method ladder escalates per attempt (`state.reteachCount`).
 - `router.ts` — intent classification with deterministic shortcuts (MCQ answers and consent words never cost a model call).
 - `tutor.ts` — the turn FSM. It enforces the teacher contract *structurally*: MCQs are rendered and graded deterministically from the content bank; the engine (not the model) appends the quiz-offer string; score-first review messages are fixed formats. **Routes must drive sessions through `handleTurn` — calling `studentTurn` directly silently breaks unit exams — and must always pass `buildExam(unit)` output.**
 - `examiner.ts` — fresh-context unit exams: deterministic grading against answer keys; the model sees only the exam Q&A summary, never chat history.
@@ -43,7 +43,11 @@ AI Academy (working name): a Hebrew-first web app where an AI tutor teaches AI c
 
 **Model policy.** Roles (`tutor`/`examiner`/`router`) resolve via `resolveModels` with env overrides (`TUTOR_MODEL` etc.). `claude-fable-*` is rejected with a throw — owner rule, do not remove. Launch models are decided by a blind Hebrew bake-off (spec §7), so treat current model ids as defaults, not decisions.
 
-**Hebrew/RTL.** `<html lang="he" dir="rtl">`; English titles and code get the `.ltr` class (`globals.css`). Keep `globals.css` minimal — unlayered CSS silently beats Tailwind's layered utilities (this bug shipped once).
+**Hebrew/RTL.** `<html lang="he" dir="rtl">`; English titles and code get the `.ltr` class (`globals.css`). Chat messages use `unicode-bidi: plaintext` so each line resolves its own direction (mixed Hebrew/English never scrambles). Keep `globals.css` minimal — unlayered CSS silently beats Tailwind's layered utilities (this bug shipped once).
+
+**Design («הלוח» — owner-picked chalkboard).** Tokens live in `globals.css` `@theme` (`bg-board`, `text-chalk`, `bg-note`, `text-chalk-yellow`, ...) — use them, never raw hex. The chalk display font is `chalkTitle` from `src/lib/fonts.ts` (Amatic SC). Clerk is themed via `appearance.variables` in `layout.tsx` — **Clerk v7 names only** (`colorForeground`, `colorInput`, `colorMutedForeground`; the v6 names type-error in CI even when the local build cache stays quiet).
+
+**Cost control.** `TUTOR_DAILY_CAP` student messages/user/day (default 200, Israel-midnight reset, DST-safe). A failed model call persists nothing and never counts against the cap.
 
 ## Testing conventions
 
@@ -51,5 +55,4 @@ Tests live in `tests/` (Vitest, jsdom, config in `vitest.config.ts` — only `te
 
 ## Operational notes
 
-- Vercel project `ai-academy` is linked but **not deployed**; deploys will go through GitHub Actions only (house rule: never `vercel deploy --prod`).
 - Work happens on feature branches off `master`; each phase runs plan → task-by-task implementation with per-task review → final review → merge.
