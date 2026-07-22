@@ -19,15 +19,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <ClerkProvider
       localization={heIL}
       appearance={{
+        // Clerk v7 variable names (colorForeground/colorInput/... — the v6
+        // colorText/colorInputBackground names type-error or get ignored)
         variables: {
           colorPrimary: "#f7d774",
           colorPrimaryForeground: "#24402f",
-          colorTextOnPrimaryBackground: "#24402f",
           colorBackground: "#2c4a3c",
-          colorText: "#f2efe6",
-          colorTextSecondary: "#cfd8cc",
-          colorInputBackground: "#24402f",
-          colorInputText: "#f2efe6",
+          colorForeground: "#f2efe6",
+          colorMutedForeground: "#cfd8cc",
+          colorInput: "#24402f",
+          colorInputForeground: "#f2efe6",
           colorNeutral: "#f2efe6",
           borderRadius: "0.25rem",
         },
