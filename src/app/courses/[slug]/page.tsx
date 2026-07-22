@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { chalkTitle } from "@/lib/fonts";
@@ -28,7 +29,15 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         <p className="ltr mt-2 text-sm text-chalk-dim/70">{course.title.en}</p>
         <p className="mt-3 max-w-2xl font-light text-chalk-dim">{course.description}</p>
         <p className="mt-2 text-sm text-chalk-dim/80">זמן משוער: ~{course.estimatedHours} שעות</p>
-        <div className="mt-5">
+        <div className="mt-5 flex items-center gap-3">
+          {enrolled && (
+            <Link
+              href={`/learn/${course.slug}`}
+              className="rounded bg-chalk-yellow px-4 py-2 font-bold text-board-deep"
+            >
+              המשך ללמוד
+            </Link>
+          )}
           <EnrollButton slug={course.slug} enrolled={enrolled} />
         </div>
       </div>
