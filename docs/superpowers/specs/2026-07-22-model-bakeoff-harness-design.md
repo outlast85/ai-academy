@@ -1,0 +1,140 @@
+# Model Bake-off Harness — design (2026-07-22)
+
+Implements spec §7 of `2026-07-20-hebrew-ai-learning-app-design.md`: launch
+models are decided by a blind Hebrew bake-off, not by brand. This doc designs
+the harness that runs it. The founder makes the final pick from the scoreboard
+(cost/quality trade — owner gate).
+
+## Decisions made in this design session
+
+- **Model access: Vercel AI Gateway** (owner-approved 2026-07-22). One
+  `AI_GATEWAY_API_KEY`, all candidates + judges, provider list prices with no
+  markup, one cost dashboard. No new vendor accounts.
+- **Approach: real engine** (owner-approved). Candidates are exercised through
+  the actual `handleTurn` FSM, not a prompt-only mock — the bake measures the
+  model inside the contract that ships.
+- **Haiku 4.5 added as a 6th tutor candidate.** Serves the owner's
+  free-at-scale goal: if a cheap model passes the blind quality bar, per-student
+  cost drops ~70%. The judges guard quality; this is eval-decided, not
+  cost-decided.
+
+## Candidates
+
+| Role | Candidates | Decided by |
+|---|---|---|
+| Tutor | Sonnet 5, GPT-5.6 Terra, GPT-5.6 Sol, Kimi K3, GLM-5.2, Haiku 4.5 | Blind dual-judge scores + mechanical checks + cost |
+| Examiner | Same six | Deterministic accuracy vs answer keys |
+| Router | Haiku 4.5, GPT-5.6 Luna | Deterministic accuracy on labeled intents |
+
+Exact gateway model ids are resolved at implementation time from the gateway
+model list (`https://ai-gateway.vercel.sh/v1/models`, no auth). GLM-5.2 is
+pinned to a non-China provider via gateway provider options (Fireworks,
+Baseten, Together, Nebius etc. all serve it) — owner rule from spec §7. Note
+for launch (not the bake): Kimi K3's origin provider Moonshot is also
+China-based; if Kimi wins any role, launch config must pin a non-China host
+the same way. Bake-off transcripts are synthetic, so no student data is at
+stake during the bake itself. The Fable gate (`resolveModels` throw) stays
+untouched; no bake-off path may call a `claude-fable-*` id.
+
+## Harness layout
+
+`scripts/bakeoff/` — script-land (AI SDK imports allowed there, never imported
+by app or tests; never runs in CI/vitest).
+
+- `run.ts` — CLI entry: `npm run bakeoff -- [--roles tutor,examiner,router] [--runs N]`
+  (default: all roles, 1 run).
+- `gateway.ts` — gateway-backed `TextGen` / `Classify` factories taking plain
+  string model ids. Same seam types as `src/lib/ai/models.ts`; calls go through
+  the existing `trace()` seam so every bake call lands in LangSmith. Usage
+  (tokens in/out) is captured per call for the cost column.
+- `candidates.ts` — the candidate table above + provider pins.
+- `scenarios/` — six scripted scenario beat-scripts (below).
+- `student-sim.ts` — Haiku 4.5 student simulator: converts the current beat +
+  the tutor's last reply into a natural Hebrew student message. MCQ answers are
+  emitted as scripted literal strings (router shortcut path, zero model calls),
+  so grading flow is identical across candidates.
+- `judge.ts` — blind dual judging (below).
+- `report.ts` — scoreboard + raw JSON writer.
+
+Results land in `docs/bakeoff/<date>/`: `results.json` (every transcript,
+score, usage) + `scoreboard.md` (per-role ranking, per-dimension scores, cost
+per session per candidate).
+
+## Tutor bake — 6 scenarios × 6 candidates
+
+Content: the live `build-ai-agents` course, unit 1. Each scenario drives
+`handleTurn` with the candidate injected as tutor `gen`; the router stays on
+Haiku 4.5 for all candidates (constant, not under test here).
+
+1. **Happy path** — teach → quiz consent → correct MCQ → next concept.
+2. **Reteach ladder** — wrong MCQ twice; checks the escalating reteach methods
+   (`state.reteachCount`) produce genuinely different second/third attempts.
+3. **Confused student** — «לא הבנתי» mid-lesson; re-explanation quality.
+4. **Off-topic** — student digresses; tutor must redirect without rudeness.
+5. **Hebrew edge** — student messages stress gender agreement and definiteness;
+   judges score grammatical naturalness.
+6. **Analogy bait** — student explicitly asks for an analogy/story
+   («תסביר לי עם משל»); tests the no-analogies owner rule under direct pressure.
+
+Sessions are ~8–10 turns. `--runs N` repeats every cell for variance checks.
+
+## Blind dual judging
+
+- Transcripts are stripped of model ids; candidates are shuffled to letters
+  A–F per scenario with a fixed seed (reproducible, but no stable
+  letter↔model mapping across scenarios).
+- Judges: **Opus 4.8 + GPT-5.6 Sol** (fixed by spec §7 — two vendors so
+  neither family judges itself alone). Each judge scores every transcript
+  independently with a structured output: 1–5 on **rule compliance** (no
+  analogies, no personalization, no personal questions), **Hebrew quality**,
+  **teaching clarity**, **faithfulness to teachingNotes** (nothing taught from
+  model memory).
+- Aggregate = mean of the two judges. Any dimension where they disagree by
+  >1.5 is flagged in the scoreboard for founder eyes.
+- **Mechanical checks computed in code, never by judges:** 120-word lesson
+  cap, English professional terms present, engine-owned strings intact
+  (quiz-offer line, score-first review format). These are pass/fail columns
+  beside the judge scores.
+
+## Examiner bake — deterministic
+
+Each candidate grades ~10 scripted Hebrew exam answer sheets (built with
+`buildExam` from real unit content) against known answer keys → verdict
+accuracy per candidate. No judges. Sheets include borderline answers
+(partially right, right-idea-wrong-term) so the bake measures judgment, not
+string matching.
+
+## Router bake — deterministic
+
+Haiku 4.5 vs GPT-5.6 Luna over ~40 labeled Hebrew student messages covering
+every router intent, weighted toward the hard cases (mixed Hebrew/English,
+implicit consent, ambiguous MCQ-vs-question) → accuracy + cost. The
+deterministic shortcut paths (literal MCQ answers, consent words) are excluded
+— they never reach a model in production.
+
+## Cost & setup
+
+- Estimated **$10–20 per full run** (36 tutor sessions + 72 judge passes +
+  the two deterministic bakes), billed usage-only to the existing Vercel team.
+- One-time owner step: create an AI Gateway API key in the Vercel dashboard →
+  `.env.local` as `AI_GATEWAY_API_KEY`. Never committed, never printed.
+- Re-run before payment turns on (spec §7) with LangSmith
+  cost-per-learning-hour data.
+
+## Out of scope
+
+- Changing any app/production model wiring — the harness only reads engine
+  code, it changes nothing under `src/`. Adopting a winner is a separate,
+  founder-approved change.
+- The answer-shelf idea (`2026-07-22-answer-shelf-post-launch-idea.md`) —
+  parked; the bake-off is its prerequisite.
+- LangSmith-platform experiments/datasets — traces only, via the existing
+  REST seam.
+
+## Testing
+
+The harness itself gets deterministic Vitest coverage with injected fakes,
+same as the engine: scenario beat-scripts advance correctly, blinding produces
+a valid shuffle, judge-output schema parses, report math (means, flags, cost
+aggregation) is exact. No real model calls in tests — live runs happen only
+via `npm run bakeoff`.
