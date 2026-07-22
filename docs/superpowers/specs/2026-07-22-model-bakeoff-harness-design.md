@@ -7,34 +7,40 @@ the harness that runs it. The founder makes the final pick from the scoreboard
 
 ## Decisions made in this design session
 
-- **Model access: Vercel AI Gateway** (owner-approved 2026-07-22). One
-  `AI_GATEWAY_API_KEY`, all candidates + judges, provider list prices with no
-  markup, one cost dashboard. No new vendor accounts.
+- **Model access: existing Anthropic + OpenAI keys, called directly** (owner
+  decision 2026-07-22). Every model in the harness is reachable with the two
+  keys already in `.env.local`; no gateway, no new accounts, no prepaid
+  credits. (An earlier gateway plan was superseded the same day when the
+  owner dropped the two models that required it.)
+- **Kimi K3 + GLM-5.2 dropped from the candidate list** (owner decision
+  2026-07-22): not worth a gateway top-up. Narrows spec §7's original family.
 - **Approach: real engine** (owner-approved). Candidates are exercised through
   the actual `handleTurn` FSM, not a prompt-only mock — the bake measures the
   model inside the contract that ships.
-- **Haiku 4.5 added as a 6th tutor candidate.** Serves the owner's
-  free-at-scale goal: if a cheap model passes the blind quality bar, per-student
-  cost drops ~70%. The judges guard quality; this is eval-decided, not
-  cost-decided.
+- **Haiku 4.5 added as a tutor candidate.** Serves the owner's free-at-scale
+  goal: if a cheap model passes the blind quality bar, per-student cost drops
+  ~70%. The judges guard quality; this is eval-decided, not cost-decided.
+- **Opus 4.8 judge runs on the owner's Claude subscription** (headless Claude
+  Code / Agent SDK — owner suggestion 2026-07-22). Judging is a harness-only
+  role, so serving-path parity doesn't apply. Candidates and the GPT-5.6 Sol
+  judge stay on direct API calls — candidates MUST go through the exact AI SDK
+  path that ships. Caveat: judge passes consume weekly Claude subscription
+  quota (~24 calls/run); judge cost is still reported at list prices computed
+  from token counts.
 
 ## Candidates
 
 | Role | Candidates | Decided by |
 |---|---|---|
-| Tutor | Sonnet 5, GPT-5.6 Terra, GPT-5.6 Sol, Kimi K3, GLM-5.2, Haiku 4.5 | Blind dual-judge scores + mechanical checks + cost |
-| Examiner | Same six | Deterministic accuracy vs answer keys |
+| Tutor | Sonnet 5, GPT-5.6 Terra, GPT-5.6 Sol, Haiku 4.5 | Blind dual-judge scores + mechanical checks + cost |
+| Examiner | Same four | Deterministic accuracy vs answer keys |
 | Router | Haiku 4.5, GPT-5.6 Luna | Deterministic accuracy on labeled intents |
 
-Exact gateway model ids are resolved at implementation time from the gateway
-model list (`https://ai-gateway.vercel.sh/v1/models`, no auth). GLM-5.2 is
-pinned to a non-China provider via gateway provider options (Fireworks,
-Baseten, Together, Nebius etc. all serve it) — owner rule from spec §7. Note
-for launch (not the bake): Kimi K3's origin provider Moonshot is also
-China-based; if Kimi wins any role, launch config must pin a non-China host
-the same way. Bake-off transcripts are synthetic, so no student data is at
-stake during the bake itself. The Fable gate (`resolveModels` throw) stays
-untouched; no bake-off path may call a `claude-fable-*` id.
+Anthropic models use ids from `resolveModels` conventions; OpenAI ids are
+verified at implementation time against the OpenAI models endpoint. Bake-off
+transcripts are synthetic — no student data is involved. The Fable gate
+(`resolveModels` throw) stays untouched; no bake-off path may call a
+`claude-fable-*` id.
 
 ## Harness layout
 
@@ -43,10 +49,12 @@ by app or tests; never runs in CI/vitest).
 
 - `run.ts` — CLI entry: `npm run bakeoff -- [--roles tutor,examiner,router] [--runs N]`
   (default: all roles, 1 run).
-- `gateway.ts` — gateway-backed `TextGen` / `Classify` factories taking plain
-  string model ids. Same seam types as `src/lib/ai/models.ts`; calls go through
-  the existing `trace()` seam so every bake call lands in LangSmith. Usage
-  (tokens in/out) is captured per call for the cost column.
+- `providers.ts` — `TextGen` / `Classify` factories over `@ai-sdk/anthropic`
+  and `@ai-sdk/openai` (the latter is a new dev-side dep from the same
+  first-party AI SDK family already installed). Same seam types as
+  `src/lib/ai/models.ts`; calls go through the existing `trace()` seam so
+  every bake call lands in LangSmith. Usage (tokens in/out) is captured per
+  call for the cost column.
 - `candidates.ts` — the candidate table above + provider pins.
 - `scenarios/` — six scripted scenario beat-scripts (below).
 - `student-sim.ts` — Haiku 4.5 student simulator: converts the current beat +
@@ -60,7 +68,7 @@ Results land in `docs/bakeoff/<date>/`: `results.json` (every transcript,
 score, usage) + `scoreboard.md` (per-role ranking, per-dimension scores, cost
 per session per candidate).
 
-## Tutor bake — 6 scenarios × 6 candidates
+## Tutor bake — 6 scenarios × 4 candidates
 
 Content: the live `build-ai-agents` course, unit 1. Each scenario drives
 `handleTurn` with the candidate injected as tutor `gen`; the router stays on
@@ -81,7 +89,7 @@ Sessions are ~8–10 turns. `--runs N` repeats every cell for variance checks.
 ## Blind dual judging
 
 - Transcripts are stripped of model ids; candidates are shuffled to letters
-  A–F per scenario with a fixed seed (reproducible, but no stable
+  A–D per scenario with a fixed seed (reproducible, but no stable
   letter↔model mapping across scenarios).
 - Judges: **Opus 4.8 + GPT-5.6 Sol** (fixed by spec §7 — two vendors so
   neither family judges itself alone). Each judge scores every transcript
@@ -114,17 +122,13 @@ deterministic shortcut paths (literal MCQ answers, consent words) are excluded
 
 ## Cost & setup
 
-- Estimated **$10–20 per full run** (36 tutor sessions + 72 judge passes +
-  the two deterministic bakes), billed usage-only to the existing Vercel team.
-- AI Gateway key `ai-academy-bakeoff` created via the Vercel REST API
-  (2026-07-22) and saved to `.env.local` as `AI_GATEWAY_API_KEY`. Never
-  committed, never printed. All 9 needed model ids confirmed live on the
-  gateway catalog (`anthropic/claude-sonnet-5`, `anthropic/claude-haiku-4.5`,
-  `openai/gpt-5.6-terra`, `openai/gpt-5.6-sol`, `openai/gpt-5.6-luna`,
-  `moonshotai/kimi-k3`, `zai/glm-5.2`, `anthropic/claude-opus-4.8`).
-- One-time owner step: **top up AI Gateway prepaid credits** (~$20 for the
-  first run) — the free tier blocks these models. Usage-only, no
-  subscription.
+- Estimated **~$5 API per full run** (24 tutor sessions + 24 Sol judge passes
+  + the two deterministic bakes on the keys in `.env.local`)
+  plus ~24 Opus judge passes on the owner's Claude subscription quota — no
+  new setup steps at all.
+- The AI Gateway key created earlier this session (`ai-academy-bakeoff`) was
+  revoked and removed from `.env.local` — unneeded once Kimi/GLM were
+  dropped.
 - Re-run before payment turns on (spec §7) with LangSmith
   cost-per-learning-hour data.
 
