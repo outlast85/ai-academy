@@ -16,7 +16,23 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ClerkProvider localization={heIL}>
+    <ClerkProvider
+      localization={heIL}
+      appearance={{
+        variables: {
+          colorPrimary: "#f7d774",
+          colorPrimaryForeground: "#24402f",
+          colorTextOnPrimaryBackground: "#24402f",
+          colorBackground: "#2c4a3c",
+          colorText: "#f2efe6",
+          colorTextSecondary: "#cfd8cc",
+          colorInputBackground: "#24402f",
+          colorInputText: "#f2efe6",
+          colorNeutral: "#f2efe6",
+          borderRadius: "0.25rem",
+        },
+      }}
+    >
       <html lang="he" dir="rtl">
         <body className={`${heebo.className} min-h-screen bg-room text-chalk antialiased`}>
           <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">

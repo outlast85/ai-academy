@@ -96,7 +96,11 @@ export function ChatPanel({
           <MessageBubble key={i} role={m.role} content={m.content} />
         ))}
         {streaming !== null && (
-          <MessageBubble role="tutor" content={streaming.length > 0 ? streaming : "…"} />
+          // dimmed while writing: this is a live preview — the final, fully
+          // ordered replies replace it at `done` (score lines come first there)
+          <div className="opacity-70">
+            <MessageBubble role="tutor" content={streaming.length > 0 ? streaming : "✎ …"} />
+          </div>
         )}
         {error && <p className="text-sm text-[#ffb3a0]">{error}</p>}
         {phase === "unit_done" && (
