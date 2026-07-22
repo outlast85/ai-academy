@@ -116,8 +116,15 @@ deterministic shortcut paths (literal MCQ answers, consent words) are excluded
 
 - Estimated **$10–20 per full run** (36 tutor sessions + 72 judge passes +
   the two deterministic bakes), billed usage-only to the existing Vercel team.
-- One-time owner step: create an AI Gateway API key in the Vercel dashboard →
-  `.env.local` as `AI_GATEWAY_API_KEY`. Never committed, never printed.
+- AI Gateway key `ai-academy-bakeoff` created via the Vercel REST API
+  (2026-07-22) and saved to `.env.local` as `AI_GATEWAY_API_KEY`. Never
+  committed, never printed. All 9 needed model ids confirmed live on the
+  gateway catalog (`anthropic/claude-sonnet-5`, `anthropic/claude-haiku-4.5`,
+  `openai/gpt-5.6-terra`, `openai/gpt-5.6-sol`, `openai/gpt-5.6-luna`,
+  `moonshotai/kimi-k3`, `zai/glm-5.2`, `anthropic/claude-opus-4.8`).
+- One-time owner step: **top up AI Gateway prepaid credits** (~$20 for the
+  first run) — the free tier blocks these models. Usage-only, no
+  subscription.
 - Re-run before payment turns on (spec §7) with LangSmith
   cost-per-learning-hour data.
 
