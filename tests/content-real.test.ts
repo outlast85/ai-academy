@@ -8,7 +8,7 @@ describe("real course files", () => {
     const live = courses.filter((c) => c.status === "live");
     expect(live.map((c) => c.slug)).toEqual(["build-ai-agents"]);
     expect(live[0].units.length).toBe(2);
-    expect(live[0].units.map((u) => u.concepts.length)).toEqual([5, 5]);
+    expect(live[0].units.map((u) => u.concepts.length)).toEqual([6, 5]);
     expect(live[0].units[1].id).toBe("loops-that-work");
   });
 });
