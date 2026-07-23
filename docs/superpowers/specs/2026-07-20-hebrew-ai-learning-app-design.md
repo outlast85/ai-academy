@@ -130,6 +130,13 @@ Course: title (he+en), shelf, status (live|coming_soon), description, estimatedH
   *concepts* (we redraw them in our own design — needed for Hebrew/RTL anyway);
   all words and all pixels are regenerated ourselves — no verbatim sentences (or
   near-1:1 translations), no traced artwork, no lifted frames/recordings.
+- **Determinism as a recurring theme (owner decision 2026-07-22):** every course carries
+  a **named concept** on deterministic code vs model-generated output, taught with
+  explicit emphasis (להדגיש) on why it matters in AI systems. Later units include
+  callback MCQs ("איזה חלק כאן דטרמיניסטי?"). The warm-up system resurfaces it like any
+  passed concept. NOT repeated inside every lesson — that would break the
+  one-concept-per-message and «עד 120 מילים» rules. First implemented in the agents
+  course (`deterministic-vs-generated`, unit 1).
 
 ## 6. The tutor loop (server-side)
 
