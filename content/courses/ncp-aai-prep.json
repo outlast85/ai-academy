@@ -1,6 +1,9 @@
 {
   "slug": "ncp-aai-prep",
-  "title": { "he": "הכנה להסמכת NCP-AAI", "en": "NVIDIA NCP-AAI Prep" },
+  "title": {
+    "he": "הכנה להסמכת NCP-AAI",
+    "en": "NVIDIA NCP-AAI Prep"
+  },
   "shelf": "cert",
   "status": "coming_soon",
   "description": "הכנה ממוקדת למבחן ההסמכה של NVIDIA בסוכני AI (NCP-AAI) — אדריכלות סוכן, פרוטוקולים, RAG, פריסה בקנה-מידה, הערכה ומעקות בטיחות, בניסוח בסגנון שאלות המבחן.",
@@ -130,7 +133,12 @@
               "correctIndex": 0,
               "why": "ה-toolkit עוטף סוכנים שנבנו במסגרות כמו LangGraph או CrewAI ומוסיף תמיכת MCP/A2A, בלי לכפות ספק מודל מסוים."
             }
-          ]
+          ],
+          "media": {
+            "type": "diagram",
+            "src": "/diagrams/cli-vs-mcp.svg",
+            "alt": "טבלה: CLI מול MCP — CLI חסכוני ומהיר, MCP מאובטח ומתאים לצוותים"
+          }
         },
         {
           "id": "rag-knowledge-integration",

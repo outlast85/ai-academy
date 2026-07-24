@@ -47,6 +47,31 @@ describe("startTurn", () => {
     expect(genCall.system).toContain("מושג אחד");
     expect(genCall.turns.at(-1).content).toContain("עובדות על מושג ראשון.");
   });
+
+  it("appends a diagram marker between lesson and quiz offer when the concept has media", async () => {
+    const d = deps("שיעור מהמודל");
+    const withMedia = {
+      ...unit,
+      concepts: [
+        {
+          ...unit.concepts[0],
+          media: { type: "diagram", src: "/diagrams/x.svg", alt: "ציור" },
+        },
+        unit.concepts[1],
+      ],
+    } as unknown as typeof unit;
+    const r = await startTurn(d, { ...ctx, unit: withMedia }, initialState());
+    expect(r.replies[0]).toContain("[[diagram:/diagrams/x.svg|ציור]]");
+    // marker sits before the quiz offer, which stays last
+    expect(r.replies[0].endsWith(QUIZ_OFFER)).toBe(true);
+    expect(r.replies[0].indexOf("[[diagram")).toBeLessThan(r.replies[0].indexOf(QUIZ_OFFER));
+  });
+
+  it("adds no diagram marker when the concept has no media", async () => {
+    const d = deps();
+    const r = await startTurn(d, ctx, initialState());
+    expect(r.replies[0]).not.toContain("[[diagram");
+  });
 });
 
 describe("quiz flow", () => {
