@@ -1,0 +1,9 @@
+{
+  "slug": "claude-code",
+  "title": { "he": "קלוד קוד מאפס", "en": "Claude Code from Zero" },
+  "shelf": "applied",
+  "status": "coming_soon",
+  "description": "ללמוד לעבוד עם Claude Code גם בלי רקע בתכנות — הרשאות, תכנון, skills, הקשר, MCP וגיט. הכול צעד-אחר-צעד, בעברית.",
+  "estimatedHours": 3,
+  "units": []
+}

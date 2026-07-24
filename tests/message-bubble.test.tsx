@@ -21,4 +21,19 @@ describe("MessageBubble", () => {
     render(<MessageBubble role="tutor" content={"- פריט ראשון"} />);
     expect(screen.getByText(/• פריט ראשון/)).toBeInTheDocument();
   });
+
+  it("renders a [[diagram:src|alt]] marker as an <img>, not literal text", () => {
+    render(
+      <MessageBubble
+        role="tutor"
+        content={"השיעור כאן\n\n[[diagram:/diagrams/x.svg|ציור להמחשה]]\n\nושאלה?"}
+      />,
+    );
+    const img = screen.getByAltText("ציור להמחשה");
+    expect(img.tagName).toBe("IMG");
+    expect(img.getAttribute("src")).toBe("/diagrams/x.svg");
+    // the surrounding text still renders; the raw marker never leaks
+    expect(screen.getByText(/השיעור כאן/)).toBeInTheDocument();
+    expect(screen.queryByText(/\[\[diagram/)).toBeNull();
+  });
 });

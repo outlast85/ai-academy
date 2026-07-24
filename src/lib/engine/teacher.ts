@@ -24,6 +24,13 @@ export const TEACHER_VERSION = 11;
 
 export const QUIZ_OFFER = "שאלות, או שנעבור לבדיקה?";
 
+/** Media marker the chat UI renders as an inline framed diagram. Deterministic
+ * and engine-appended (like QUIZ_OFFER) — the model never emits it, so it stays
+ * out of the streamed lesson text and only lands in the committed reply. */
+export function renderDiagramMarker(media: { src: string; alt: string }): string {
+  return `[[diagram:${media.src}|${media.alt}]]`;
+}
+
 export function buildTutorSystem(opts: {
   courseTitle: string;
   certPrep: boolean;

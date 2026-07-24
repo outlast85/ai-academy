@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" font-family="ui-sans-serif, system-ui, sans-serif" fill="none">
+  <style>
+    .lbl { fill: #f2f0e6; }
+    .accent { fill: #e8c65a; }
+    .box { stroke: #f2f0e6; stroke-width: 2.5; fill: none; }
+    .box-y { stroke: #e8c65a; stroke-width: 2.5; fill: none; }
+  </style>
+
+  <text class="lbl" x="320" y="34" text-anchor="middle" font-size="20">שתי דרכים לחבר כלים ל-agent</text>
+
+  <!-- CLI column -->
+  <rect class="box" x="40" y="60" width="270" height="240" rx="8"/>
+  <text class="lbl" x="175" y="98" text-anchor="middle" font-size="26">CLI</text>
+  <text class="lbl" x="175" y="120" text-anchor="middle" font-size="13" opacity="0.85">פקודות טרמינל</text>
+  <text class="accent" x="175" y="162" text-anchor="middle" font-size="15">חסכוני ב-tokens</text>
+  <text class="accent" x="175" y="194" text-anchor="middle" font-size="15">מהיר</text>
+  <text class="accent" x="175" y="226" text-anchor="middle" font-size="15">מקומי ומיידי</text>
+  <text class="lbl" x="175" y="272" text-anchor="middle" font-size="13" opacity="0.8">מתי: פיתוח מקומי, מהירות</text>
+
+  <!-- MCP column -->
+  <rect class="box-y" x="330" y="60" width="270" height="240" rx="8"/>
+  <text class="lbl" x="465" y="98" text-anchor="middle" font-size="26">MCP</text>
+  <text class="lbl" x="465" y="120" text-anchor="middle" font-size="13" opacity="0.85">פרוטוקול מובנה</text>
+  <text class="accent" x="465" y="162" text-anchor="middle" font-size="15">אבטחה ובקרת גישה</text>
+  <text class="accent" x="465" y="194" text-anchor="middle" font-size="15">תיעוד (audit)</text>
+  <text class="accent" x="465" y="226" text-anchor="middle" font-size="15">מתאים לצוותים</text>
+  <text class="lbl" x="465" y="272" text-anchor="middle" font-size="13" opacity="0.8">מחיר: יותר tokens</text>
+
+  <text class="lbl" x="320" y="326" text-anchor="middle" font-size="12" opacity="0.8">שתיהן נותנות ל-agent לקרוא לכלים חיצוניים — ההבדל הוא באיזון מהירות מול אבטחה</text>
+</svg>

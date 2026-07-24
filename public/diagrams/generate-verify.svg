@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" font-family="ui-sans-serif, system-ui, sans-serif" fill="none">
+  <style>
+    .chalk { stroke: #f2f0e6; }
+    .box { stroke: #f2f0e6; stroke-width: 2.5; fill: none; }
+    .lbl { fill: #f2f0e6; direction: rtl; }
+    .accent { fill: #e8c65a; direction: rtl; }
+    .arrow { stroke: #f2f0e6; stroke-width: 2.5; }
+    .feedback { stroke: #e8c65a; stroke-width: 2.5; stroke-dasharray: 6 5; }
+  </style>
+  <defs>
+    <marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 z" fill="#f2f0e6"/>
+    </marker>
+    <marker id="ahy" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 z" fill="#e8c65a"/>
+    </marker>
+  </defs>
+
+  <!-- generator box -->
+  <rect class="box" x="60" y="90" width="180" height="70" rx="6"/>
+  <text class="lbl" x="150" y="122" text-anchor="middle" font-size="22">יוֹצֵר</text>
+  <text class="accent" x="150" y="146" text-anchor="middle" font-size="13">קריאה אחת</text>
+
+  <!-- verifier box -->
+  <rect class="box" x="400" y="90" width="180" height="70" rx="6"/>
+  <text class="lbl" x="490" y="122" text-anchor="middle" font-size="22">בּוֹדֵק</text>
+  <text class="accent" x="490" y="146" text-anchor="middle" font-size="13">קריאה נפרדת · הקשר נקי</text>
+
+  <!-- forward arrow: output -->
+  <line class="arrow" x1="240" y1="112" x2="392" y2="112" marker-end="url(#ah)"/>
+  <text class="lbl" x="320" y="102" text-anchor="middle" font-size="15">תּוֹצָר</text>
+
+  <!-- feedback arrow (fail -> back to generator) -->
+  <path class="feedback" d="M400 150 C 320 215, 240 215, 168 168" marker-end="url(#ahy)"/>
+  <text class="accent" x="320" y="212" text-anchor="middle" font-size="15">מָשׁוֹב (נכשל → מתקנים)</text>
+
+  <!-- pass exit -->
+  <line class="arrow" x1="490" y1="90" x2="490" y2="52" marker-end="url(#ah)"/>
+  <text class="lbl" x="490" y="42" text-anchor="middle" font-size="16">עובר ✓ סיום</text>
+
+  <text class="lbl" x="320" y="270" text-anchor="middle" font-size="13" opacity="0.85">אותו הקשר שיצר טעות גם יאשר אותה — לכן הבודק נפרד</text>
+</svg>
