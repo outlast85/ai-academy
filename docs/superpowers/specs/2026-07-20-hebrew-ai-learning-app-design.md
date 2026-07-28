@@ -224,8 +224,10 @@ teacher design, eval design) — highest leverage, zero app cost.
 4. Polish — time-to-complete, notify-me, streaks, landing page, **one ~10-min intro
    video per course** (4 total; production method decided then — screen recording +
    voice, or AI avatar/VO; each doubles as a marketing asset). **Video language:
-   English audio + Hebrew subtitles** — one video serves all languages; per-language
-   versions (or AI dubbing) only if the app scales beyond Hebrew.
+   fully Hebrew** (owner decision 2026-07-28, replacing the earlier English+subtitles
+   plan). Production path: NotebookLM Video Overviews from a purpose-built intro
+   source doc (content-as-content, no meta instructions) + a short steering prompt;
+   NotebookLM watermark accepted. Intro length target ~3-4 min (not 10).
 
 Payment (LemonSqueezy or other) is a separate later phase, triggered by validation gates.
 
