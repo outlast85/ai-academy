@@ -36,6 +36,7 @@ AI Academy (working name): a Hebrew-first web app where an AI tutor teaches AI c
 - `router.ts` — intent classification with deterministic shortcuts (MCQ answers and consent words never cost a model call).
 - `tutor.ts` — the turn FSM. It enforces the teacher contract *structurally*: MCQs are rendered and graded deterministically from the content bank; the engine (not the model) appends the quiz-offer string; score-first review messages are fixed formats. **Routes must drive sessions through `handleTurn` — calling `studentTurn` directly silently breaks unit exams — and must always pass `buildExam(unit)` output.**
 - `examiner.ts` — fresh-context unit exams: deterministic grading against answer keys; the model sees only the exam Q&A summary, never chat history.
+- `verifier.ts` — fresh-context mission-evidence verifier (spec `docs/superpowers/specs/2026-07-29-missions-engine-design.md`): sees ONLY the mission + the pasted evidence; evidence is fenced as data (delimiters + ignore-instructions rule — the injection fence is load-bearing); verdict parse is fail-closed (first token PASS or it fails). Must be called with a NON-streaming gen (`verifierGen` in `TutorDeps`) — the raw PASS/FAIL reply is not student-facing and must never stream to the preview bubble. A concept with `mission` gates advancement on verified evidence, server-side; skip («נמשיך») = debt, not a wall.
 - `recap.ts` — welcome-back recap (>24h gap) built from *passed* concepts' notes, with a debt-first warm-up queue.
 - `state.ts` — zod session-state (persisted as JSON on `ChatSession`); `parseState` falls back to `initialState()` on garbage.
 
@@ -51,7 +52,7 @@ AI Academy (working name): a Hebrew-first web app where an AI tutor teaches AI c
 
 ## Testing conventions
 
-Tests live in `tests/` (Vitest, jsdom, config in `vitest.config.ts` — only `tests/**` is picked up). Engine tests script conversations against fake `gen`/`classify` mocks and assert exact strings/state/effects. `tests/content-real.test.ts` pins the real catalog (currently exactly 6 courses, one live) — update it deliberately when adding courses. `tests/setup.ts` carries a global `next/font/google` mock and RTL cleanup; extend the font mock if new Google fonts are imported.
+Tests live in `tests/` (Vitest, jsdom, config in `vitest.config.ts` — only `tests/**` is picked up). Engine tests script conversations against fake `gen`/`classify` mocks and assert exact strings/state/effects. `tests/content-real.test.ts` pins the real catalog (currently exactly 8 courses, one live, plus which concepts carry missions) — update it deliberately when adding courses. `tests/setup.ts` carries a global `next/font/google` mock and RTL cleanup; extend the font mock if new Google fonts are imported.
 
 ## Operational notes
 
