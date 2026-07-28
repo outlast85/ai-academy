@@ -5,7 +5,7 @@ import { getOrCreateUser } from "@/lib/users";
 import { getEnrolledSlugs } from "@/lib/enroll";
 import { getCourse } from "@/lib/content/load";
 import { resolveModels } from "@/lib/ai/models";
-import { makeClassify, makeStreamingGen } from "@/lib/ai/gen";
+import { makeClassify, makeGen, makeStreamingGen } from "@/lib/ai/gen";
 import { runTutorTurn, turnBodySchema } from "@/lib/tutor-turn";
 import { persistTurn } from "@/lib/chat-session";
 import { applyEffects } from "@/lib/progress";
@@ -56,6 +56,9 @@ export async function POST(req: Request) {
         const deps = {
           gen: makeStreamingGen(models.tutor, (text) => send({ type: "delta", text })),
           classify: makeClassify(models.router),
+          // Mission verifier: independent checker on the examiner model,
+          // NON-streaming — its raw PASS/FAIL reply is not student-facing.
+          verifierGen: makeGen(models.examiner),
         };
         const outcome = await runTutorTurn({ deps, db, user, course, body, now, cap });
 

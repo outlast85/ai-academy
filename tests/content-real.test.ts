@@ -11,4 +11,16 @@ describe("real course files", () => {
     expect(live[0].units.map((u) => u.concepts.length)).toEqual([8, 5]);
     expect(live[0].units[1].id).toBe("loops-that-work");
   });
+
+  it("pilot missions exist on the intended concepts (spec 2026-07-29)", () => {
+    const courses = loadCourses();
+    const concepts = courses.flatMap((c) => c.units.flatMap((u) => u.concepts));
+    const withMission = concepts.filter((c) => c.mission).map((c) => c.id);
+    expect(withMission.sort()).toEqual(["deterministic-vs-generated", "retry-with-feedback", "what-is-a-prompt"]);
+    // Every mission teaches the fenced-evidence format — the engine's
+    // deterministic evidence detection depends on it.
+    for (const c of concepts.filter((c) => c.mission)) {
+      expect(c.mission!.evidencePrompt).toContain("```");
+    }
+  });
 });

@@ -17,6 +17,9 @@ function fakeDb() {
       updateMany: vi.fn().mockResolvedValue({}),
       findMany: vi.fn().mockResolvedValue([{ conceptId: "c2" }]),
     },
+    missionProgress: {
+      upsert: vi.fn().mockResolvedValue({}),
+    },
     unitExamResult: {
       create: vi.fn().mockResolvedValue({}),
       findMany: vi.fn().mockResolvedValue([{ passed: true }]),
@@ -58,6 +61,31 @@ describe("applyEffects", () => {
     const db = fakeDb();
     await applyEffects(db, "u1", "course", [{ kind: "exam_result", unitId: "u", score: 0.9, passed: true, review: "טוב" }], NOW);
     expect(db.unitExamResult.create).toHaveBeenCalled();
+  });
+
+  it("mission_passed upserts status=passed and counts the verification attempt", async () => {
+    const db = fakeDb();
+    await applyEffects(db, "u1", "course", [{ kind: "mission_passed", conceptId: "c1" }], NOW);
+    expect(db.missionProgress.upsert).toHaveBeenCalledWith({
+      where: { userId_courseSlug_conceptId: { userId: "u1", courseSlug: "course", conceptId: "c1" } },
+      update: { status: "passed", lastAttemptAt: NOW, attempts: { increment: 1 } },
+      create: { userId: "u1", courseSlug: "course", conceptId: "c1", status: "passed", attempts: 1, lastAttemptAt: NOW },
+    });
+  });
+
+  it("mission_failed counts the attempt with status=failed", async () => {
+    const db = fakeDb();
+    await applyEffects(db, "u1", "course", [{ kind: "mission_failed", conceptId: "c1" }], NOW);
+    const args = db.missionProgress.upsert.mock.calls[0][0];
+    expect(args.update).toEqual({ status: "failed", lastAttemptAt: NOW, attempts: { increment: 1 } });
+  });
+
+  it("mission_skipped records the skip WITHOUT counting an attempt", async () => {
+    const db = fakeDb();
+    await applyEffects(db, "u1", "course", [{ kind: "mission_skipped", conceptId: "c1" }], NOW);
+    const args = db.missionProgress.upsert.mock.calls[0][0];
+    expect(args.update).toEqual({ status: "skipped", lastAttemptAt: NOW, attempts: { increment: 0 } });
+    expect(args.create.attempts).toBe(0);
   });
 });
 

@@ -65,4 +65,27 @@ describe("courseSchema", () => {
     delete (c.units[0] as Record<string, unknown>).examPassThreshold;
     expect(courseSchema.parse(c).units[0].examPassThreshold).toBe(0.8);
   });
+
+  it("accepts a concept with a full mission and keeps mission optional", () => {
+    const c = structuredClone(validCourse);
+    (c.units[0].concepts[0] as Record<string, unknown>).mission = {
+      tool: "כלי",
+      task: "משימה",
+      evidencePrompt: "הדבק ראיות",
+      verificationNotes: "עובר אם יש ראיות",
+    };
+    const parsed = courseSchema.parse(c);
+    expect(parsed.units[0].concepts[0].mission?.tool).toBe("כלי");
+    expect(parsed.units[0].concepts[1]?.mission).toBeUndefined();
+  });
+
+  it("rejects a mission missing verificationNotes (the verifier's fence)", () => {
+    const c = structuredClone(validCourse);
+    (c.units[0].concepts[0] as Record<string, unknown>).mission = {
+      tool: "כלי",
+      task: "משימה",
+      evidencePrompt: "הדבק",
+    };
+    expect(() => courseSchema.parse(c)).toThrow();
+  });
 });

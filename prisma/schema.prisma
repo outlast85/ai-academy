@@ -19,6 +19,7 @@ model User {
   conceptProgress ConceptProgress[]
   debtItems    DebtItem[]
   examResults  UnitExamResult[]
+  missionProgress MissionProgress[]
 }
 
 model Enrollment {
@@ -87,6 +88,19 @@ model DebtItem {
   createdAt  DateTime  @default(now())
   clearedAt  DateTime?
   user       User      @relation(fields: [userId], references: [id])
+
+  @@unique([userId, courseSlug, conceptId])
+}
+
+model MissionProgress {
+  id            String   @id @default(cuid())
+  userId        String
+  courseSlug    String
+  conceptId     String
+  status        String   // "passed" | "failed" | "skipped"
+  attempts      Int      @default(0) // verification attempts (skips don't count)
+  lastAttemptAt DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id])
 
   @@unique([userId, courseSlug, conceptId])
 }

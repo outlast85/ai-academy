@@ -11,11 +11,23 @@ export const mcqSchema = z
     message: "correctIndex out of range",
   });
 
+// Hands-on work in a real external tool, gated on pasted-back evidence
+// (spec: 2026-07-29-missions-engine-design.md; designs: 2026-07-28-mission-bank.md).
+// `task` must spell out the exact evidence format (fenced block, named fields);
+// `verificationNotes` is the verifier's fence — evidence is graded against it alone.
+export const missionSchema = z.object({
+  tool: z.string().min(1),
+  task: z.string().min(1),
+  evidencePrompt: z.string().min(1),
+  verificationNotes: z.string().min(1),
+});
+
 export const conceptSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   teachingNotes: z.string().default(""),
   mcqs: z.array(mcqSchema).min(1),
+  mission: missionSchema.optional(),
   media: z
     .object({
       type: z.enum(["diagram", "image", "video"]),
@@ -49,6 +61,7 @@ export const courseSchema = z
   });
 
 export type Mcq = z.infer<typeof mcqSchema>;
+export type Mission = z.infer<typeof missionSchema>;
 export type Concept = z.infer<typeof conceptSchema>;
 export type Unit = z.infer<typeof unitSchema>;
 export type Course = z.infer<typeof courseSchema>;
