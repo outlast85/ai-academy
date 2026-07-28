@@ -5,6 +5,9 @@ export type Effect =
   | { kind: "concept_failed"; conceptId: string }
   | { kind: "debt_logged"; conceptId: string }
   | { kind: "debt_cleared"; conceptId: string }
+  | { kind: "mission_passed"; conceptId: string }
+  | { kind: "mission_failed"; conceptId: string }
+  | { kind: "mission_skipped"; conceptId: string }
   | { kind: "exam_result"; unitId: string; score: number; passed: boolean; review: string };
 
 type ConceptWhere = { userId_courseSlug_conceptId: { userId: string; courseSlug: string; conceptId: string } };
@@ -26,6 +29,14 @@ export type ProgressDb = {
     updateMany: (args: {
       where: { userId: string; courseSlug: string; conceptId: string; clearedAt: null };
       data: { clearedAt: Date };
+    }) => Promise<unknown>;
+  };
+  missionProgress: {
+    upsert: (args: {
+      where: ConceptWhere;
+      // attempts counts VERIFICATION attempts — a skip updates status only.
+      update: { status: string; lastAttemptAt: Date; attempts: { increment: number } };
+      create: { userId: string; courseSlug: string; conceptId: string; status: string; attempts: number; lastAttemptAt: Date };
     }) => Promise<unknown>;
   };
   unitExamResult: {
@@ -60,6 +71,14 @@ export async function applyEffects(
       await db.debtItem.updateMany({
         where: { userId, courseSlug, conceptId: e.conceptId, clearedAt: null },
         data: { clearedAt: now },
+      });
+    } else if (e.kind === "mission_passed" || e.kind === "mission_failed" || e.kind === "mission_skipped") {
+      const status = e.kind === "mission_passed" ? "passed" : e.kind === "mission_failed" ? "failed" : "skipped";
+      const attempt = e.kind === "mission_skipped" ? 0 : 1;
+      await db.missionProgress.upsert({
+        where: { userId_courseSlug_conceptId: { userId, courseSlug, conceptId: e.conceptId } },
+        update: { status, lastAttemptAt: now, attempts: { increment: attempt } },
+        create: { userId, courseSlug, conceptId: e.conceptId, status, attempts: attempt, lastAttemptAt: now },
       });
     } else {
       await db.unitExamResult.create({

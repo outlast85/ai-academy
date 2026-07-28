@@ -1,9 +1,10 @@
 import type { TextGen, Classify } from "../ai/models";
-import type { Unit, Mcq } from "../content/schema";
+import type { Unit, Mcq, Mission } from "../content/schema";
 import type { Effect } from "../progress";
 import { QUIZ_OFFER, buildAnswerPrompt, buildReteachPrompt, buildTeachPrompt, buildTutorSystem, renderDiagramMarker } from "./teacher";
 import { examTurn } from "./examiner";
 import { routeMessage } from "./router";
+import { verifyEvidence } from "./verifier";
 import type { SessionState } from "./state";
 
 export type TutorCtx = {
@@ -19,6 +20,24 @@ export type TutorDeps = { gen: TextGen; classify: Classify };
 export type TurnResult = { state: SessionState; replies: string[]; effects: Effect[] };
 
 const EXAM_OFFER = "סיימנו את כל המושגים ביחידה! מוכן למבחן היחידה?";
+
+const MISSION_PASS_HEAD = "**המשימה הושלמה ✅**";
+const MISSION_FAIL_HEAD = "**המשימה עוד לא הושלמה ❌**";
+const MISSION_SKIP_HINT = 'אפשר לנסות שוב, או לכתוב "נמשיך" — ארשום לחזור על המשימה בהמשך.';
+const MISSION_SKIPPED = "אין בעיה — רשמתי לחזור על המשימה בהמשך.";
+
+/** Deterministic mission brief — engine-rendered like renderMcq, the model
+ * never writes it. The task text itself carries the exact evidence format. */
+function renderMission(mission: Mission): string {
+  return [`🛠️ **משימה — ${mission.tool}**`, mission.task, mission.evidencePrompt].join("\n\n");
+}
+
+function missionEvidenceReminder(mission: Mission): string {
+  return [
+    "כשסיימת את המשימה, הדבק כאן את הפלט: שורה עם ``` לפני הפלט, ושורה עם ``` אחריו.",
+    mission.evidencePrompt,
+  ].join("\n\n");
+}
 
 function currentConcept(ctx: TutorCtx, state: SessionState) {
   return ctx.unit.concepts[state.conceptIndex];
@@ -144,13 +163,81 @@ async function warmupTurn(
   return { state: resumed.state, replies: [review, `${WARMUP_DONE}\n\n${resumed.reply}`], effects };
 }
 
+/** A message in mission phase is evidence if it carries a fenced block (the
+ * taught format) — or is long enough to be a paste from a real tool. Everything
+ * shorter routes through the classifier like a normal turn. */
+function looksLikeEvidence(message: string): boolean {
+  return message.includes("```") || message.trim().length >= 200;
+}
+
+async function missionTurn(
+  deps: TutorDeps,
+  ctx: TutorCtx,
+  state: SessionState,
+  message: string,
+): Promise<TurnResult> {
+  const concept = currentConcept(ctx, state);
+  const mission = concept?.mission;
+  if (!concept || !mission) {
+    // Defensive: mission phase without a mission (content edited mid-session) —
+    // recover as a normal quiz_offer turn instead of trapping the student.
+    return studentTurn(deps, ctx, { ...state, phase: "quiz_offer" }, message);
+  }
+
+  if (looksLikeEvidence(message)) {
+    const verdict = await verifyEvidence({ gen: deps.gen }, mission, { kind: "text", content: message });
+    if (verdict.passed) {
+      const adv = await advanceAfterConcept(deps, ctx, state);
+      return {
+        state: adv.state,
+        replies: [`${MISSION_PASS_HEAD}\n\n${verdict.feedback}`, adv.reply],
+        effects: [{ kind: "mission_passed", conceptId: concept.id }],
+      };
+    }
+    const attempts = state.missionAttempts + 1;
+    const skipHint = attempts >= 3 ? `\n\n${MISSION_SKIP_HINT}` : "";
+    return {
+      state: { ...state, missionAttempts: attempts },
+      replies: [`${MISSION_FAIL_HEAD}\n\n${verdict.feedback}${skipHint}`],
+      effects: [{ kind: "mission_failed", conceptId: concept.id }],
+    };
+  }
+
+  const routed = await routeMessage({ classify: deps.classify }, state, message, 0);
+  switch (routed.intent) {
+    case "whats_next": {
+      const adv = await advanceAfterConcept(deps, ctx, state);
+      return {
+        state: adv.state,
+        replies: [`${MISSION_SKIPPED}\n\n${adv.reply}`],
+        effects: [
+          { kind: "mission_skipped", conceptId: concept.id },
+          { kind: "debt_logged", conceptId: concept.id },
+        ],
+      };
+    }
+    case "confused":
+      return { state, replies: [renderMission(mission)], effects: [] };
+    case "question": {
+      const answer = await deps.gen({
+        system: system(ctx),
+        turns: [{ role: "user", content: buildAnswerPrompt(concept, message) }],
+      });
+      return { state, replies: [answer, mission.evidencePrompt], effects: [] };
+    }
+    default:
+      // Consent words, off-topic, stray numbers: point back to the evidence.
+      return { state, replies: [missionEvidenceReminder(mission)], effects: [] };
+  }
+}
+
 async function advanceAfterConcept(
   deps: TutorDeps,
   ctx: TutorCtx,
   state: SessionState,
 ): Promise<{ state: SessionState; reply: string }> {
   const nextIndex = state.conceptIndex + 1;
-  const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer", reteachCount: 0 };
+  const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer", reteachCount: 0, missionAttempts: 0 };
   if (nextIndex >= ctx.unit.concepts.length) {
     return { state: next, reply: EXAM_OFFER };
   }
@@ -202,15 +289,21 @@ export async function studentTurn(
       const picked = mcq.options[routed.answerIndex ?? -1] ?? "";
       if (routed.answerIndex === mcq.correctIndex) {
         const review = `**הציון שלך: 1 מתוך 1**\n\nבחרת: "${picked}" → ✅ נכון. ${mcq.why}`;
+        const effects: Effect[] = [
+          { kind: "concept_passed", conceptId: concept.id },
+          { kind: "debt_cleared", conceptId: concept.id },
+        ];
+        // Understanding verified — if the concept carries a mission, hands-on
+        // work gates the advance (evidence over self-report, spec 2026-07-29).
+        if (concept.mission) {
+          return {
+            state: { ...state, phase: "mission", missionAttempts: 0 },
+            replies: [review, renderMission(concept.mission)],
+            effects,
+          };
+        }
         const adv = await advanceAfterConcept(deps, ctx, state);
-        return {
-          state: adv.state,
-          replies: [review, adv.reply],
-          effects: [
-            { kind: "concept_passed", conceptId: concept.id },
-            { kind: "debt_cleared", conceptId: concept.id },
-          ],
-        };
+        return { state: adv.state, replies: [review, adv.reply], effects };
       }
       const correct = mcq.options[mcq.correctIndex];
       const review = `**הציון שלך: 0 מתוך 1**\n\nבחרת: "${picked}" → ❌. התשובה הנכונה: "${correct}". ${mcq.why}`;
@@ -291,6 +384,9 @@ export async function handleTurn(
     // Defensive: recap with nothing queued should never persist, but if it
     // does, behave like a normal quiz_offer turn.
     return studentTurn(deps, { ...ctx, exam }, { ...state, phase: "quiz_offer" }, message);
+  }
+  if (state.phase === "mission") {
+    return missionTurn(deps, { ...ctx, exam }, state, message);
   }
   if (state.phase === "unit_exam") {
     const routed = await routeMessage(

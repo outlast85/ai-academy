@@ -10,12 +10,13 @@ describe("session state", () => {
       examAnswers: [],
       warmupQueue: [],
       reteachCount: 0,
+      missionAttempts: 0,
     });
   });
 
-  it("states persisted before reteachCount existed parse with the default", () => {
+  it("states persisted before reteachCount/missionAttempts existed parse with the defaults", () => {
     const old = { phase: "quizzing", conceptIndex: 1, mcqIndex: 0, examAnswers: [], warmupQueue: [] };
-    expect(parseState(old)).toEqual({ ...old, reteachCount: 0 });
+    expect(parseState(old)).toEqual({ ...old, reteachCount: 0, missionAttempts: 0 });
   });
 
   it("round-trips a valid state and falls back on garbage", () => {
