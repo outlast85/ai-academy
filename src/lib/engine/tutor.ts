@@ -15,7 +15,12 @@ export type TutorCtx = {
   exam?: Array<{ stem: string; options: string[] }>;
 };
 
-export type TutorDeps = { gen: TextGen; classify: Classify };
+// verifierGen: NON-streaming gen for the mission verifier. The route's `gen`
+// streams every delta to the student's preview bubble — the verifier's raw
+// PASS/FAIL reply must never take that path (it leaks the verdict contract).
+// Optional with a fallback so fake-injected tests stay small; the real route
+// always provides it.
+export type TutorDeps = { gen: TextGen; classify: Classify; verifierGen?: TextGen };
 
 export type TurnResult = { state: SessionState; replies: string[]; effects: Effect[] };
 
@@ -23,8 +28,9 @@ const EXAM_OFFER = "סיימנו את כל המושגים ביחידה! מוכן
 
 const MISSION_PASS_HEAD = "**המשימה הושלמה ✅**";
 const MISSION_FAIL_HEAD = "**המשימה עוד לא הושלמה ❌**";
-const MISSION_SKIP_HINT = 'אפשר לנסות שוב, או לכתוב "נמשיך" — ארשום לחזור על המשימה בהמשך.';
-const MISSION_SKIPPED = "אין בעיה — רשמתי לחזור על המשימה בהמשך.";
+const MISSION_SKIP_HINT = 'אפשר לנסות שוב, או לכתוב "נמשיך" — ארשום לחזור על המושג הזה בהמשך.';
+const MISSION_SKIPPED = "אין בעיה — רשמתי לחזור על המושג הזה בהמשך.";
+const MISSION_FORMAT_LINE = "הדבק כאן את הפלט: שורה עם ``` לפני הפלט, ושורה עם ``` אחריו.";
 
 /** Deterministic mission brief — engine-rendered like renderMcq, the model
  * never writes it. The task text itself carries the exact evidence format. */
@@ -32,11 +38,10 @@ function renderMission(mission: Mission): string {
   return [`🛠️ **משימה — ${mission.tool}**`, mission.task, mission.evidencePrompt].join("\n\n");
 }
 
+/** Shown on any non-evidence, non-question turn — always includes the way out,
+ * so a student who can't do the mission is never left guessing the skip word. */
 function missionEvidenceReminder(mission: Mission): string {
-  return [
-    "כשסיימת את המשימה, הדבק כאן את הפלט: שורה עם ``` לפני הפלט, ושורה עם ``` אחריו.",
-    mission.evidencePrompt,
-  ].join("\n\n");
+  return [`כשסיימת את המשימה — ${MISSION_FORMAT_LINE}`, mission.evidencePrompt, MISSION_SKIP_HINT].join("\n\n");
 }
 
 function currentConcept(ctx: TutorCtx, state: SessionState) {
@@ -185,7 +190,7 @@ async function missionTurn(
   }
 
   if (looksLikeEvidence(message)) {
-    const verdict = await verifyEvidence({ gen: deps.gen }, mission, { kind: "text", content: message });
+    const verdict = await verifyEvidence({ gen: deps.verifierGen ?? deps.gen }, mission, { kind: "text", content: message });
     if (verdict.passed) {
       const adv = await advanceAfterConcept(deps, ctx, state);
       return {
@@ -196,9 +201,11 @@ async function missionTurn(
     }
     const attempts = state.missionAttempts + 1;
     const skipHint = attempts >= 3 ? `\n\n${MISSION_SKIP_HINT}` : "";
+    // The format line makes a false-positive (long question graded as
+    // evidence) self-explaining instead of a confusing rejection.
     return {
       state: { ...state, missionAttempts: attempts },
-      replies: [`${MISSION_FAIL_HEAD}\n\n${verdict.feedback}${skipHint}`],
+      replies: [`${MISSION_FAIL_HEAD}\n\n${verdict.feedback}\n\n${MISSION_FORMAT_LINE}${skipHint}`],
       effects: [{ kind: "mission_failed", conceptId: concept.id }],
     };
   }
@@ -219,9 +226,15 @@ async function missionTurn(
     case "confused":
       return { state, replies: [renderMission(mission)], effects: [] };
     case "question": {
+      // The mission task joins the allowed material — teacher rule 4 (only
+      // supplied facts) would otherwise make mission questions unanswerable.
+      const material = {
+        title: concept.title,
+        teachingNotes: `${concept.teachingNotes}\n\nהמשימה הנוכחית של התלמיד:\n${mission.task}`,
+      };
       const answer = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildAnswerPrompt(concept, message) }],
+        turns: [{ role: "user", content: buildAnswerPrompt(material, message) }],
       });
       return { state, replies: [answer, mission.evidencePrompt], effects: [] };
     }

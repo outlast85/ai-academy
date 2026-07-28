@@ -108,15 +108,29 @@ describe("mission evidence", () => {
     expect(r.effects[0].kind).toBe("mission_passed");
   });
 
-  it("FAIL verdict stays in mission, counts the attempt, no skip hint yet", async () => {
+  it("FAIL verdict stays in mission, counts the attempt, restates the format, no skip hint yet", async () => {
     const d = deps("FAIL\nחסרה התשובה השנייה.");
     const r = await handleTurn(d, ctx, exam, missionState(), EVIDENCE);
     expect(r.state.phase).toBe("mission");
     expect(r.state.missionAttempts).toBe(1);
     expect(r.replies[0]).toContain("עוד לא הושלמה");
     expect(r.replies[0]).toContain("חסרה התשובה השנייה");
+    expect(r.replies[0]).toContain("```"); // format restatement — false positives self-explain
     expect(r.replies[0]).not.toContain("נמשיך");
     expect(r.effects).toEqual([{ kind: "mission_failed", conceptId: "c1" }]);
+  });
+
+  it("the verifier uses the NON-streaming verifierGen when the route provides it", async () => {
+    const d = deps();
+    const verifierGen = vi.fn().mockResolvedValue("PASS\nמאושר");
+    d.gen.mockResolvedValueOnce("שיעור הבא");
+    const r = await handleTurn({ ...d, verifierGen }, ctx, exam, missionState(), EVIDENCE);
+    expect(r.effects).toEqual([{ kind: "mission_passed", conceptId: "c1" }]);
+    expect(verifierGen).toHaveBeenCalledTimes(1);
+    expect(verifierGen.mock.calls[0][0].system).toContain("בודק משימות");
+    // The streaming gen carried only the student-facing next lesson.
+    expect(d.gen).toHaveBeenCalledTimes(1);
+    expect(d.gen.mock.calls[0][0].system).not.toContain("בודק משימות");
   });
 
   it("the 3rd failure surfaces the skip path", async () => {
@@ -140,7 +154,7 @@ describe("mission non-evidence turns", () => {
     const r = await handleTurn(d, ctx, exam, missionState(1), "נמשיך");
     expect(r.state.phase).toBe("quiz_offer");
     expect(r.state.conceptIndex).toBe(1);
-    expect(r.replies[0]).toContain("רשמתי לחזור על המשימה");
+    expect(r.replies[0]).toContain("רשמתי לחזור על המושג הזה");
     expect(r.effects).toEqual([
       { kind: "mission_skipped", conceptId: "c1" },
       { kind: "debt_logged", conceptId: "c1" },
@@ -149,14 +163,17 @@ describe("mission non-evidence turns", () => {
     expect(d.classify).not.toHaveBeenCalled();
   });
 
-  it("a question is answered from teaching notes and the mission stays pending", async () => {
+  it("a question is answered from teaching notes PLUS the mission task, mission stays pending", async () => {
     const d = deps("תשובה קצרה", "question");
     const r = await handleTurn(d, ctx, exam, missionState(), "מה זה שיחה נפרדת?");
     expect(r.state.phase).toBe("mission");
     expect(r.replies[0]).toBe("תשובה קצרה");
     expect(r.replies[1]).toBe(mission.evidencePrompt);
     expect(r.effects).toEqual([]);
-    expect(d.gen.mock.calls[0][0].turns[0].content).toContain("עובדות על ראשון.");
+    const material = d.gen.mock.calls[0][0].turns[0].content;
+    expect(material).toContain("עובדות על ראשון.");
+    // Teacher rule 4 allows only supplied material — the mission task must be in it.
+    expect(material).toContain(mission.task);
   });
 
   it("confusion re-renders the full mission brief", async () => {
@@ -167,12 +184,14 @@ describe("mission non-evidence turns", () => {
     expect(d.gen).not.toHaveBeenCalled();
   });
 
-  it("a bare consent word gets the evidence-format reminder", async () => {
+  it("a bare consent word gets the evidence-format reminder incl. the skip path", async () => {
     const d = deps();
     const r = await handleTurn(d, ctx, exam, missionState(), "כן");
     expect(r.state.phase).toBe("mission");
     expect(r.replies[0]).toContain("```");
     expect(r.replies[0]).toContain(mission.evidencePrompt);
+    // The way out is always visible — a student without the tool is never trapped.
+    expect(r.replies[0]).toContain('"נמשיך"');
     expect(d.gen).not.toHaveBeenCalled();
   });
 });
