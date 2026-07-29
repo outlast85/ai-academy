@@ -6,6 +6,7 @@
   },
   "shelf": "applied",
   "status": "live",
+  "introVideo": "/videos/build-ai-agents-intro.mp4",
   "description": "איך בונים סוכן AI אמיתי — מהרעיון, דרך הכלים והלולאות, ועד מוצר עובד. מבוסס על עבודה אמיתית, לא על תיאוריה.",
   "estimatedHours": 12,
   "units": [
