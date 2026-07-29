@@ -16,8 +16,13 @@ describe("real course files", () => {
       "reliable-ai",
     ]);
     const agents = live.find((c) => c.slug === "build-ai-agents")!;
-    expect(agents.units.map((u) => u.concepts.length)).toEqual([8, 5]);
-    expect(agents.units[1].id).toBe("loops-that-work");
+    expect(agents.units.map((u) => u.concepts.length)).toEqual([8, 5, 5, 6]);
+    expect(agents.units.map((u) => u.id)).toEqual([
+      "what-is-an-agent",
+      "loops-that-work",
+      "from-loop-to-system",
+      "build-your-agent",
+    ]);
     // Demand-meter cards (spec §10) have no units and must never be live.
     for (const c of courses.filter((c) => c.units.length === 0)) {
       expect(c.status).toBe("coming_soon");
@@ -28,7 +33,13 @@ describe("real course files", () => {
     const courses = loadCourses();
     const concepts = courses.flatMap((c) => c.units.flatMap((u) => u.concepts));
     const withMission = concepts.filter((c) => c.mission).map((c) => c.id);
-    expect(withMission.sort()).toEqual(["deterministic-vs-generated", "retry-with-feedback", "what-is-a-prompt"]);
+    expect(withMission.sort()).toEqual([
+      "agent-design-capstone",
+      "deterministic-vs-generated",
+      "first-run-and-verify",
+      "retry-with-feedback",
+      "what-is-a-prompt",
+    ]);
     // Every mission teaches the fenced-evidence format — the engine's
     // deterministic evidence detection depends on it.
     for (const c of concepts.filter((c) => c.mission)) {
