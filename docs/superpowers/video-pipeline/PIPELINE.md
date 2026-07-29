@@ -18,7 +18,8 @@ study) + our own generations. The `/nblm-video` skill wraps this; this file is t
   doodle = the reliable default for the batch until chalkboard is re-tested.
 - Steering: `steering-v4.txt` — persona line FIRST and dominant (Mono-Lever Rule: stacked
   instructions degrade each other; the 4-field block below it is the community's most-reused
-  template). Title is NOT steered — it comes from the source's H1 + `--title` (verify on
+  template). Tone line updated 2026-07-29 (calm/SLOW pace + pauses — owner: v5 narration too
+  fast). Title is NOT steered — it comes from the source's H1 + `--title` (verify on
   early videos; add an explicit title line only if v4 testing shows it's needed).
 - Working name ban: no "AI Academy" (or future undecided branding) inside sources — videos
   outlive naming decisions.
@@ -34,8 +35,13 @@ and skips meta-instructions. Therefore:
    by pointing into the first lesson. (v4 broke this: it was generated from the old pitch doc
    `notebooklm-intro-source.md` — that file is marketing-only now, NEVER a video source.
    Correct template: `.superpowers/sdd/notebooklm-agents-intro-preview.md`.)
-1. One purpose-built doc per video. Course-intro ≈ 4 paragraphs; lesson-aid ≈ 2-3 short
-   sections from that concept's teachingNotes, rewritten as spoken prose.
+1. One purpose-built doc per video. **Course-intro = GENERAL (owner, 2026-07-29): ≤200 words,
+   ~4 short paragraphs, NO concept-by-concept enumeration** — big-picture what-the-course-is +
+   what-you'll-learn in broad strokes + outcomes + "מתחילים ביחידה 1". Detail belongs to
+   lesson videos. (v5 broke this: a dense 8-paragraph source → 6-min fast-talking detail dump.
+   Density drives BOTH length and narration pace.) Correct template:
+   `.superpowers/sdd/notebooklm-agents-intro-general.md`. Lesson-aid ≈ 2-3 short sections from
+   that concept's teachingNotes, rewritten as spoken prose.
 2. Written as the narration itself — full sentences, one idea per paragraph, H1 title +
    H2 section headings (headings map to scene boundaries).
 3. Every must-keep fact/number as a standalone POSITIVE sentence (negations get fabricated
@@ -68,8 +74,12 @@ Principle (learned the hard way on v4): check fitness-for-purpose, not just
 faithfulness-to-source — a video can match its source perfectly and still be the wrong video.
 
 **A. Deterministic checks (script/ffprobe — run first, zero judgment):**
-   - Duration in range: intro 2–5 min, lesson-aid 1.5–4 min (documented 2.6x variance —
+   - Duration in range: intro 2–4 min, lesson-aid 1.5–4 min (documented 2.6x variance —
      a 45s stub or a 12-min ramble both fail)
+   - **Voice pitch (owner preference: the female narrator):** `python3 voicepitch.py <mp4>` —
+     median F0 must be FEMALE-range (≥165 Hz; calibrated v4=178Hz=liked, v5=140Hz=rejected).
+     The CLI has NO voice option — voice is a per-generation lottery, so a male-range draw
+     means regenerate immediately (cheap on Pro quota; screen BEFORE any frame work).
    - Audio stream exists; no silent stretch >15s (`ffmpeg silencedetect`)
    - Transcript scan (see Whisper note below) for banned strings: «מסמך», «מקור», «סקירה»,
      working names («AI Academy» or any future branding), «הרשמו», «כמו ש-» analogy openers
