@@ -38,6 +38,7 @@ describe("real course files", () => {
       "ai-in-your-life-capstone",
       "deterministic-vs-generated",
       "first-run-and-verify",
+      "reliability-capstone",
       "retry-with-feedback",
       "what-is-a-prompt",
     ]);
