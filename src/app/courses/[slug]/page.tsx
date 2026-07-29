@@ -63,9 +63,18 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
             <li key={unit.id} className="rounded-sm bg-note p-4 text-note-ink shadow-md shadow-black/30">
               <div className="flex items-center justify-between">
                 <h3 className="font-medium">יחידה {i + 1}: {unit.title}</h3>
-                <span className="text-xs text-note-ink/60">~{unit.estimatedMinutes} דקות · {unit.concepts.length} מושגים</span>
+                <span className="text-xs text-note-ink/60">~{unit.estimatedMinutes} דקות · {unit.concepts.length} שיעורים</span>
               </div>
               <p className="mt-1 text-sm text-note-ink/80">{unit.goal}</p>
+              <ol className="mt-3 space-y-1 border-t border-note-ink/15 pt-2">
+                {unit.concepts.map((concept, j) => (
+                  <li key={concept.id} className="text-sm text-note-ink/75">
+                    <span className="text-note-ink/50">{i + 1}.{j + 1}</span> {concept.title}
+                    {concept.mission && <span className="mr-1 text-xs text-note-ink/60"> · 🛠 משימה</span>}
+                    {concept.media?.type === "video" && <span className="mr-1 text-xs text-note-ink/60"> · 🎬</span>}
+                  </li>
+                ))}
+              </ol>
             </li>
           ))}
         </ol>
