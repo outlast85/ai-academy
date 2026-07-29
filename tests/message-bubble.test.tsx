@@ -36,4 +36,18 @@ describe("MessageBubble", () => {
     expect(screen.getByText(/השיעור כאן/)).toBeInTheDocument();
     expect(screen.queryByText(/\[\[diagram/)).toBeNull();
   });
+
+  it("renders a [[video:src|alt]] marker as an inline <video> player", () => {
+    render(
+      <MessageBubble
+        role="tutor"
+        content={"השיעור כאן\n\n[[video:/videos/lessons/x.mp4|סרטון שיעור]]\n\nושאלה?"}
+      />,
+    );
+    const video = screen.getByLabelText("סרטון שיעור");
+    expect(video.tagName).toBe("VIDEO");
+    expect(video.getAttribute("src")).toBe("/videos/lessons/x.mp4");
+    expect(video).toHaveAttribute("controls");
+    expect(screen.queryByText(/\[\[video/)).toBeNull();
+  });
 });

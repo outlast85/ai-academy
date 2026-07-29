@@ -67,6 +67,23 @@ describe("startTurn", () => {
     expect(r.replies[0].indexOf("[[diagram")).toBeLessThan(r.replies[0].indexOf(QUIZ_OFFER));
   });
 
+  it("appends a video marker when the concept's media is a lesson video", async () => {
+    const d = deps("שיעור מהמודל");
+    const withVideo = {
+      ...unit,
+      concepts: [
+        {
+          ...unit.concepts[0],
+          media: { type: "video", src: "/videos/lessons/x.mp4", alt: "סרטון שיעור" },
+        },
+        unit.concepts[1],
+      ],
+    } as unknown as typeof unit;
+    const r = await startTurn(d, { ...ctx, unit: withVideo }, initialState());
+    expect(r.replies[0]).toContain("[[video:/videos/lessons/x.mp4|סרטון שיעור]]");
+    expect(r.replies[0].endsWith(QUIZ_OFFER)).toBe(true);
+  });
+
   it("adds no diagram marker when the concept has no media", async () => {
     const d = deps();
     const r = await startTurn(d, ctx, initialState());
