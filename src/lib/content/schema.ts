@@ -54,6 +54,8 @@ export const courseSchema = z
     status: z.enum(["live", "coming_soon"]),
     description: z.string().min(1),
     estimatedHours: z.number().positive(),
+    // Course intro video (Hebrew, ~3 min) — a /public path, shown on the course page.
+    introVideo: z.string().min(1).optional(),
     units: z.array(unitSchema).default([]),
   })
   .refine((c) => !(c.status === "live" && c.units.length === 0), {

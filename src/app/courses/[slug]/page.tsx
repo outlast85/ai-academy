@@ -42,6 +42,19 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         </div>
       </div>
 
+      {course.introVideo && (
+        <section>
+          <h2 className="mb-4 inline-block border-b-2 border-chalk-yellow/80 pb-1 text-xl font-semibold text-chalk">סרטון פתיחה</h2>
+          {/* chalk frame like the inline diagrams; plain <video> keeps it dependency-free */}
+          <video
+            controls
+            preload="metadata"
+            src={course.introVideo}
+            className="w-full max-w-2xl rounded-sm border-2 border-chalk-dim/40 bg-black shadow-md shadow-black/30"
+          />
+        </section>
+      )}
+
       <section>
         <h2 className="mb-4 inline-block border-b-2 border-chalk-yellow/80 pb-1 text-xl font-semibold text-chalk">תוכנית הלימודים</h2>
         <ol className="space-y-3">

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { loadCourses } from "@/lib/content/load";
 
@@ -21,6 +23,16 @@ describe("real course files", () => {
     // deterministic evidence detection depends on it.
     for (const c of concepts.filter((c) => c.mission)) {
       expect(c.mission!.evidencePrompt).toContain("```");
+    }
+  });
+
+  it("intro videos point at real files under public/ (agents has one)", () => {
+    const courses = loadCourses();
+    expect(courses.find((c) => c.slug === "build-ai-agents")?.introVideo).toBe(
+      "/videos/build-ai-agents-intro.mp4",
+    );
+    for (const c of courses.filter((c) => c.introVideo)) {
+      expect(existsSync(join(process.cwd(), "public", c.introVideo!))).toBe(true);
     }
   });
 });
