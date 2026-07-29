@@ -64,17 +64,43 @@ and skips meta-instructions. Therefore:
 
 ## Mandatory verification gate (before Gal ever sees a video)
 
-1. Download → extract frames (`ffmpeg-static`, fps=1/5) → contact sheet → READ it:
+Principle (learned the hard way on v4): check fitness-for-purpose, not just
+faithfulness-to-source — a video can match its source perfectly and still be the wrong video.
+
+**A. Deterministic checks (script/ffprobe — run first, zero judgment):**
+   - Duration in range: intro 2–5 min, lesson-aid 1.5–4 min (documented 2.6x variance —
+     a 45s stub or a 12-min ramble both fail)
+   - Audio stream exists; no silent stretch >15s (`ffmpeg silencedetect`)
+   - Transcript scan (see Whisper note below) for banned strings: «מסמך», «מקור», «סקירה»,
+     working names («AI Academy» or any future branding), «הרשמו», «כמו ש-» analogy openers
+
+**B. Frame read (`ffmpeg-static` fps=1/5 → contact sheets → READ every sheet):**
    - Language actually Hebrew (silent English fallback is a real reported failure)
    - No reviewer persona (no «מסמך/מקור/סקירה» on slides; teacher voice)
-   - No course-selling (owner rule): zero method/logistics/advantages slides — only material
+   - No course-selling (owner rule): zero method/logistics/advantages slides — only material;
+     ending points into the material (no external CTA, no "subscribe/learn more")
    - Title correct; section order matches source; style consistent with previous videos
-   - RTL slide text unscrambled (mixed Hebrew/English lines especially)
-2. Fact-check load-bearing claims against the source (the pipeline is documented to invent
-   numbers and amplify stakes even with good steering).
-3. First batch only: listening test for English-term pronunciation inside Hebrew narration
-   ("agent", "tools" — reported to sound artificial sometimes; no known niqqud trick, worth
-   one internal experiment).
+   - RTL slide text unscrambled (mixed Hebrew/English lines especially); no tofu/garbled glyphs
+
+**C. Content read (frames + transcript vs the source doc):**
+   - NO analogies or metaphors — the teacher's owner rule applies to videos too (narrators
+     love "תחשבו על זה כמו…"; slides can carry them as drawings). Hard fail.
+   - No facts beyond the source: no invented numbers, no invented examples, and especially no
+     claims about real companies/products that the source doesn't make
+   - Professional terms stay in ENGLISH (tools, context, agent…) exactly like the course —
+     a video that Hebrew-izes a term teaches vocabulary the tutor will contradict
+   - Terminology matches the course's concepts (same words for the same ideas — the video and
+     the tutor must never define a term differently)
+
+**D. Per-wave (not per-video):**
+   - Full listen to 1 video per wave of 5 (narration tone, English-term pronunciation,
+     narration actually matches slides); full listen on ANY template/steering change
+   - Style drift check: first-frames of the wave side-by-side vs earlier waves
+
+**Whisper note:** narration checks need text. Plan for the batch: extract audio → OpenAI
+`whisper-1` transcription (~$0.006/min ⇒ ~$2–3 for the whole ~90-video batch, key = the
+existing OpenAI key) → run gate A/C on the transcript, not just slides. Until wired, A's
+transcript scan and C's narration checks run as spot-listens per wave.
 
 ## CLI quick reference (v0.7.3 — PINNED; 0.8.0 is pre-release, syntax differs)
 
