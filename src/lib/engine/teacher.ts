@@ -31,6 +31,13 @@ export function renderDiagramMarker(media: { src: string; alt: string }): string
   return `[[diagram:${media.src}|${media.alt}]]`;
 }
 
+/** Dispatches on media type: lesson videos get their own marker (rendered as an
+ * inline player); diagrams and images share the framed-image path. */
+export function renderMediaMarker(media: { type: "diagram" | "image" | "video"; src: string; alt: string }): string {
+  if (media.type === "video") return `[[video:${media.src}|${media.alt}]]`;
+  return renderDiagramMarker(media);
+}
+
 export function buildTutorSystem(opts: {
   courseTitle: string;
   certPrep: boolean;

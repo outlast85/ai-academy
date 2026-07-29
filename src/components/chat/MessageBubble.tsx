@@ -17,27 +17,41 @@ function renderBold(text: string) {
     .map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part));
 }
 
-// Engine-appended concept diagrams arrive as `[[diagram:/path.svg|alt]]`
-// markers (see renderDiagramMarker). Split them out and render each as a
-// framed chalk drawing; the surrounding text keeps the plain-text pipeline.
-const DIAGRAM_RE = /\[\[diagram:([^|\]]+)\|([^\]]+)\]\]/g;
+// Engine-appended concept media arrive as `[[diagram:/path.svg|alt]]` or
+// `[[video:/path.mp4|alt]]` markers (see renderMediaMarker). Split them out
+// and render each inline; the surrounding text keeps the plain-text pipeline.
+const MEDIA_RE = /\[\[(diagram|video):([^|\]]+)\|([^\]]+)\]\]/g;
 
 function renderContent(content: string) {
   const nodes: React.ReactNode[] = [];
   let last = 0;
   let key = 0;
-  for (const m of content.matchAll(DIAGRAM_RE)) {
+  for (const m of content.matchAll(MEDIA_RE)) {
     const before = content.slice(last, m.index);
     if (before) nodes.push(<span key={key++}>{renderBold(normalizeMarkdown(before))}</span>);
-    nodes.push(
-      // eslint-disable-next-line @next/next/no-img-element -- static SVG in /public, no optimization needed
-      <img
-        key={key++}
-        src={m[1]}
-        alt={m[2]}
-        className="my-3 block w-full max-w-md rounded-sm border border-chalk/25 bg-board/50 p-3"
-      />,
-    );
+    if (m[1] === "video") {
+      nodes.push(
+        // lesson video: same chalk framing as the course-page player
+        <video
+          key={key++}
+          controls
+          preload="metadata"
+          src={m[2]}
+          aria-label={m[3]}
+          className="my-3 block w-full max-w-md rounded-sm border border-chalk/25 bg-black"
+        />,
+      );
+    } else {
+      nodes.push(
+        // eslint-disable-next-line @next/next/no-img-element -- static SVG in /public, no optimization needed
+        <img
+          key={key++}
+          src={m[2]}
+          alt={m[3]}
+          className="my-3 block w-full max-w-md rounded-sm border border-chalk/25 bg-board/50 p-3"
+        />,
+      );
+    }
     last = (m.index ?? 0) + m[0].length;
   }
   const rest = content.slice(last);

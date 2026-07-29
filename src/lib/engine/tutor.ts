@@ -1,7 +1,7 @@
 import type { TextGen, Classify } from "../ai/models";
 import type { Unit, Mcq, Mission } from "../content/schema";
 import type { Effect } from "../progress";
-import { QUIZ_OFFER, buildAnswerPrompt, buildReteachPrompt, buildTeachPrompt, buildTutorSystem, renderDiagramMarker } from "./teacher";
+import { QUIZ_OFFER, buildAnswerPrompt, buildReteachPrompt, buildTeachPrompt, buildTutorSystem, renderMediaMarker } from "./teacher";
 import { examTurn } from "./examiner";
 import { routeMessage } from "./router";
 import { verifyEvidence } from "./verifier";
@@ -71,10 +71,10 @@ async function teachConcept(deps: TutorDeps, ctx: TutorCtx, state: SessionState)
     system: system(ctx),
     turns: [{ role: "user", content: buildTeachPrompt(concept) }],
   });
-  // Show the concept's diagram (if any) between the lesson and the quiz offer.
-  // QUIZ_OFFER stays last so the `endsWith(QUIZ_OFFER)` contract holds.
-  const diagram = concept.media ? `\n\n${renderDiagramMarker(concept.media)}` : "";
-  return `${text}${diagram}\n\n${QUIZ_OFFER}`;
+  // Show the concept's media (diagram or lesson video) between the lesson and
+  // the quiz offer. QUIZ_OFFER stays last so the `endsWith(QUIZ_OFFER)` contract holds.
+  const media = concept.media ? `\n\n${renderMediaMarker(concept.media)}` : "";
+  return `${text}${media}\n\n${QUIZ_OFFER}`;
 }
 
 export async function startTurn(deps: TutorDeps, ctx: TutorCtx, state: SessionState): Promise<TurnResult> {

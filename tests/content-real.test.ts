@@ -61,4 +61,13 @@ describe("real course files", () => {
       expect(existsSync(join(process.cwd(), "public", c.introVideo!))).toBe(true);
     }
   });
+
+  it("every media entry (diagram/video) points at a real file under public/", () => {
+    const concepts = loadCourses().flatMap((c) => c.units.flatMap((u) => u.concepts));
+    const withMedia = concepts.filter((c) => c.media);
+    expect(withMedia.length).toBeGreaterThanOrEqual(4); // 3 diagrams + the agent-loop lesson video
+    for (const c of withMedia) {
+      expect(existsSync(join(process.cwd(), "public", c.media!.src)), c.id).toBe(true);
+    }
+  });
 });
