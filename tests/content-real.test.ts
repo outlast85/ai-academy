@@ -35,6 +35,7 @@ describe("real course files", () => {
     const withMission = concepts.filter((c) => c.mission).map((c) => c.id);
     expect(withMission.sort()).toEqual([
       "agent-design-capstone",
+      "ai-in-your-life-capstone",
       "deterministic-vs-generated",
       "first-run-and-verify",
       "retry-with-feedback",
