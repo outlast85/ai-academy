@@ -28,6 +28,12 @@ study) + our own generations. The `/nblm-video` skill wraps this; this file is t
 
 The generator is a text-to-script paraphraser: it narrates the source's own narrative shape
 and skips meta-instructions. Therefore:
+00. **OWNER RULE (Gal, 2026-07-29): course-intro videos only for END-TO-END-COMPLETE
+   courses.** A course intro summarizes the whole curriculum — if lessons get added later,
+   the intro is wrong and must be redone (happened to agents: intro shipped at 2 units,
+   course grew to 4). Order of work: finish the course, then its intro. Lesson videos are
+   always safe to make (lessons are append-only once shipped). Intros generated for
+   not-yet-complete courses are DRAFTS — gate them, keep them, don't wire them into the app.
 0. **OWNER RULE (Gal, 2026-07-29): videos never sell the course.** The viewer is already
    enrolled — no course advantages, no learning-method explanation (chat teacher, MCQs,
    exams), no logistics (free/own-pace/anywhere), no "most people use AI…" framing. An intro
