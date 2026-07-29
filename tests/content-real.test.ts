@@ -4,14 +4,24 @@ import { describe, it, expect } from "vitest";
 import { loadCourses } from "@/lib/content/load";
 
 describe("real course files", () => {
-  it("all validate, exactly one is live in phase 1", () => {
+  it("all validate; the 5 built courses are live, demand meters stay coming_soon", () => {
     const courses = loadCourses(); // default dir = content/courses
     expect(courses.length).toBe(8);
     const live = courses.filter((c) => c.status === "live");
-    expect(live.map((c) => c.slug)).toEqual(["build-ai-agents"]);
-    expect(live[0].units.length).toBe(2);
-    expect(live[0].units.map((u) => u.concepts.length)).toEqual([8, 5]);
-    expect(live[0].units[1].id).toBe("loops-that-work");
+    expect(live.map((c) => c.slug).sort()).toEqual([
+      "ai-basics",
+      "build-ai-agents",
+      "ncp-aai-prep",
+      "python-for-ai",
+      "reliable-ai",
+    ]);
+    const agents = live.find((c) => c.slug === "build-ai-agents")!;
+    expect(agents.units.map((u) => u.concepts.length)).toEqual([8, 5]);
+    expect(agents.units[1].id).toBe("loops-that-work");
+    // Demand-meter cards (spec §10) have no units and must never be live.
+    for (const c of courses.filter((c) => c.units.length === 0)) {
+      expect(c.status).toBe("coming_soon");
+    }
   });
 
   it("pilot missions exist on the intended concepts (spec 2026-07-29)", () => {

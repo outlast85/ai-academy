@@ -2,7 +2,7 @@
   "slug": "python-for-ai",
   "title": { "he": "פייתון ל-AI", "en": "Python for AI" },
   "shelf": "basics",
-  "status": "coming_soon",
+  "status": "live",
   "description": "רק הפייתון שצריך בשביל עבודה עם AI: משתנים, רשימות, פונקציות, קריאה ל-API, וההבדל בין קוד דטרמיניסטי לפלט מודל.",
   "estimatedHours": 2,
   "units": [
