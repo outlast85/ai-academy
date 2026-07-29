@@ -36,10 +36,13 @@ describe("real course files", () => {
     expect(withMission.sort()).toEqual([
       "agent-design-capstone",
       "ai-in-your-life-capstone",
+      "colab-basics",
       "deterministic-vs-generated",
       "first-run-and-verify",
+      "handling-bad-output",
       "reliability-capstone",
       "retry-with-feedback",
+      "script-capstone",
       "what-is-a-prompt",
     ]);
     // Every mission teaches the fenced-evidence format — the engine's
