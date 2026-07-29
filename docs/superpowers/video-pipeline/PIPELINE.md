@@ -11,6 +11,11 @@ study) + our own generations. The `/nblm-video` skill wraps this; this file is t
 - Style: `--style custom --style-prompt "$(cat style-chalkboard.txt)"` — versioned constant,
   NEVER retyped or paraphrased (series consistency depends on the exact string). Fallback if
   custom underperforms: `--style whiteboard`.
+  Tested 2026-07-29 («chalkboard-style-test.mp4» on Gal's Desktop): custom chalkboard DOES
+  render (~2/3 of the video, true dark-board/white-chalk/yellow) but drifted to light slides
+  in the last minute AND several slide labels came out English ("Input Prompt", "Confidently
+  Wrong Output") while the doodle/auto template stayed all-Hebrew. Style pick = Gal's call;
+  doodle = the reliable default for the batch until chalkboard is re-tested.
 - Steering: `steering-v4.txt` — persona line FIRST and dominant (Mono-Lever Rule: stacked
   instructions degrade each other; the 4-field block below it is the community's most-reused
   template). Title is NOT steered — it comes from the source's H1 + `--title` (verify on
@@ -22,6 +27,13 @@ study) + our own generations. The `/nblm-video` skill wraps this; this file is t
 
 The generator is a text-to-script paraphraser: it narrates the source's own narrative shape
 and skips meta-instructions. Therefore:
+0. **OWNER RULE (Gal, 2026-07-29): videos never sell the course.** The viewer is already
+   enrolled — no course advantages, no learning-method explanation (chat teacher, MCQs,
+   exams), no logistics (free/own-pace/anywhere), no "most people use AI…" framing. An intro
+   video previews WHAT THE STUDENT WILL LEARN — the material itself, unit by unit — and ends
+   by pointing into the first lesson. (v4 broke this: it was generated from the old pitch doc
+   `notebooklm-intro-source.md` — that file is marketing-only now, NEVER a video source.
+   Correct template: `.superpowers/sdd/notebooklm-agents-intro-preview.md`.)
 1. One purpose-built doc per video. Course-intro ≈ 4 paragraphs; lesson-aid ≈ 2-3 short
    sections from that concept's teachingNotes, rewritten as spoken prose.
 2. Written as the narration itself — full sentences, one idea per paragraph, H1 title +
@@ -35,7 +47,11 @@ and skips meta-instructions. Therefore:
 ## Batch architecture
 
 - ONE notebook per course, all lesson sources inside, `-s <source_id>` selects per
-  generation (quota is per-user/day, not per-notebook).
+  generation (quota is per-user/day, not per-notebook). Course notebooks: agents =
+  «בניית סוכני AI» (eef08d34).
+- ⚠ `notebooklm create` does NOT switch context — `source add` right after create lands in
+  the PREVIOUS notebook. Always `use <id>` (or `create --use`) first, then verify with
+  `source list` before generating.
 - Quota: free 3/day · Plus 6 · Pro 20 · Ultra 100+. Batch of ~90 = Pro-month (~$20, Gal's
   call) or ~4 weeks free.
 - Validation waves: generate ~5 → frame-check ALL → adjust template → scale. Never all-at-once
@@ -51,6 +67,7 @@ and skips meta-instructions. Therefore:
 1. Download → extract frames (`ffmpeg-static`, fps=1/5) → contact sheet → READ it:
    - Language actually Hebrew (silent English fallback is a real reported failure)
    - No reviewer persona (no «מסמך/מקור/סקירה» on slides; teacher voice)
+   - No course-selling (owner rule): zero method/logistics/advantages slides — only material
    - Title correct; section order matches source; style consistent with previous videos
    - RTL slide text unscrambled (mixed Hebrew/English lines especially)
 2. Fact-check load-bearing claims against the source (the pipeline is documented to invent
@@ -76,5 +93,15 @@ notebooklm-py issues. Login "frame was detached" → just rerun login.
 Bonus channels from the same sources (free cross-checks): `generate quiz` = independent
 second opinion vs our MCQ bank; `generate slide-deck` exports .pptx = editable static
 lesson media; audio overviews need persona adaptation (two-host banter ≠ teacher rules).
+
+Quiz cross-check recipe (proven 2026-07-29, Pro quota = 100/day):
+- Language: `notebooklm language set he` ONCE (global, server-synced) — the description
+  arg does NOT control quiz language (a Hebrew-steered run still came out English).
+- `generate quiz --quantity more --difficulty medium -s <src> --wait --timeout 240 --json`
+  (completes in seconds-minutes), then `download quiz out.json --latest`.
+- Output schema: `{title, questions:[{question, answerOptions:[{text,isCorrect,rationale}],
+  hint}]}` — directly diffable against our MCQ banks by a model judge.
+- Caveats: stems say «לפי המקור» (reviewer phrasing — fine for cross-check, NEVER
+  student-facing) and math-ish terms can render as `$AI$`; judge accordingly.
 
 Research files (session scratchpad, re-mine if lost): research-nblm-{steering,sources,hebrew,automation}.md
