@@ -1,0 +1,9 @@
+{
+  "slug": "claude-architect-prep",
+  "title": { "he": "הכנה להסמכת Claude Architect", "en": "Claude Architect (CCA-F) Prep" },
+  "shelf": "cert",
+  "status": "coming_soon",
+  "description": "הכנה ממוקדת למבחן ההסמכה הרשמי של Anthropic לאדריכלי Claude (CCA-F) — ארכיטקטורת סוכנים, כלים ו-MCP, ניסוח בסגנון שאלות המבחן.",
+  "estimatedHours": 4,
+  "units": []
+}
