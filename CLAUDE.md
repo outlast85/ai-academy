@@ -52,7 +52,7 @@ AI Academy (working name): a Hebrew-first web app where an AI tutor teaches AI c
 
 ## Testing conventions
 
-Tests live in `tests/` (Vitest, jsdom, config in `vitest.config.ts` — only `tests/**` is picked up). Engine tests script conversations against fake `gen`/`classify` mocks and assert exact strings/state/effects. `tests/content-real.test.ts` pins the real catalog (currently exactly 8 courses, one live, plus which concepts carry missions) — update it deliberately when adding courses. `tests/setup.ts` carries a global `next/font/google` mock and RTL cleanup; extend the font mock if new Google fonts are imported.
+Tests live in `tests/` (Vitest, jsdom, config in `vitest.config.ts` — only `tests/**` is picked up). Engine tests script conversations against fake `gen`/`classify` mocks and assert exact strings/state/effects. `tests/content-real.test.ts` pins the real catalog (currently 8 courses — 5 live with 4 units each, 3 zero-unit demand meters that must never be live — plus the agents unit map, which concepts carry missions, and that every media/introVideo path exists under `public/`) — update it deliberately when adding courses. `tests/setup.ts` carries a global `next/font/google` mock and RTL cleanup; extend the font mock if new Google fonts are imported.
 
 ## Operational notes
 
