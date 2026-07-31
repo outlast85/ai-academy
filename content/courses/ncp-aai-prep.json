@@ -6,6 +6,7 @@
   },
   "shelf": "cert",
   "status": "live",
+  "introVideo": "/videos/ncp-aai-prep-intro.mp4",
   "description": "הכנה ממוקדת למבחן ההסמכה של NVIDIA בסוכני AI (NCP-AAI) — אדריכלות סוכן, פרוטוקולים, RAG, פריסה בקנה-מידה, הערכה ומעקות בטיחות, בניסוח בסגנון שאלות המבחן.",
   "estimatedHours": 3.5,
   "units": [
