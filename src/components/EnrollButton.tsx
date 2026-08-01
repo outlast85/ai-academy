@@ -19,7 +19,12 @@ export function EnrollButton({ slug, enrolled }: { slug: string; enrolled: boole
       body: JSON.stringify({ slug }),
     });
     setBusy(false);
-    if (res.ok) router.refresh();
+    if (res.ok) {
+      router.push(`/learn/${slug}`);
+    } else {
+      // Session likely expired mid-visit; reload so the page re-renders the signed-out CTA.
+      window.location.reload();
+    }
   }
 
   return (

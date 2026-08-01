@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SignInButton } from "@clerk/nextjs";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { chalkTitle } from "@/lib/fonts";
 import { getCourse } from "@/lib/content/load";
@@ -15,6 +16,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
   let enrolled = false;
   const { userId: clerkId } = await auth();
+  const signedIn = Boolean(clerkId);
   if (clerkId) {
     const clerkUser = await currentUser();
     const user = await getOrCreateUser(db, clerkId, clerkUser?.emailAddresses[0]?.emailAddress ?? "");
@@ -38,7 +40,15 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
               המשך ללמוד
             </Link>
           )}
-          <EnrollButton slug={course.slug} enrolled={enrolled} />
+          {signedIn ? (
+            <EnrollButton slug={course.slug} enrolled={enrolled} />
+          ) : (
+            <SignInButton mode="modal">
+              <button className="rounded bg-chalk-yellow px-4 py-2 font-bold text-board-deep">
+                התחברו כדי להתחיל ללמוד
+              </button>
+            </SignInButton>
+          )}
         </div>
       </div>
 
