@@ -3,6 +3,7 @@
   "title": { "he": "פייתון ל-AI", "en": "Python for AI" },
   "shelf": "basics",
   "status": "live",
+  "introVideo": "/videos/python-for-ai-intro.mp4",
   "description": "רק הפייתון שצריך בשביל עבודה עם AI: משתנים, רשימות, פונקציות, קריאה ל-API, וההבדל בין קוד דטרמיניסטי לפלט מודל.",
   "estimatedHours": 4,
   "units": [

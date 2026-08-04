@@ -6,6 +6,7 @@
   },
   "shelf": "applied",
   "status": "live",
+  "introVideo": "/videos/reliable-ai-intro.mp4",
   "description": "איך יודעים ש-AI באמת עובד: בדיקות דטרמיניסטיות, evals, שיפוט של מודל ומשמעת ייצור — מהבעיה ועד מערכת שאפשר לסמוך עליה.",
   "estimatedHours": 4,
   "units": [
