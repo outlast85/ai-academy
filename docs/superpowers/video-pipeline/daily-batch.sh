@@ -5,14 +5,14 @@
 # failed draws while daily budget remains. Passes land in the outbox for the
 # in-session frame-check gate; failures stay queued for tomorrow.
 set -u
-NLM=$HOME/.local/bin/notebooklm
+NLM=${AIA_NLM:-$HOME/.local/bin/notebooklm}
 PIPE=$HOME/Desktop/ai-academy/docs/superpowers/video-pipeline
-QUEUE=$PIPE/queue.tsv
-OUTBOX=$HOME/Desktop/ai-academy/.superpowers/sdd/video-outbox
+QUEUE=${AIA_QUEUE:-$PIPE/queue.tsv}
+OUTBOX=${AIA_OUTBOX:-$HOME/Desktop/ai-academy/.superpowers/sdd/video-outbox}
 FF=${FFMPEG:-ffmpeg}
 PITCH=$PIPE/voicepitch.py
-LOG=$PIPE/daily-batch.log
-LOCK=/tmp/aia-daily-batch.lock
+LOG=${AIA_LOG:-$PIPE/daily-batch.log}
+LOCK=${AIA_LOCK:-/tmp/aia-daily-batch.lock}
 BUDGET=${AIA_BUDGET:-18}   # gens per run; leaves headroom on the 20/day Pro quota
 
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
@@ -42,9 +42,9 @@ while [ $fired -lt $BUDGET ] && [ -s "$QUEUE" ]; do
   done < "$QUEUE"
   [ ${#TASK[@]} -eq 0 ] && break
 
-  deadline=$(( $(date +%s) + 3600 ))
+  deadline=$(( $(date +%s) + ${AIA_DEADLINE:-3600} ))
   while [ ${#TASK[@]} -gt 0 ] && [ "$(date +%s)" -lt $deadline ]; do
-    sleep 90
+    sleep "${AIA_POLL:-90}"
     for slug in "${!TASK[@]}"; do
       st=$($NLM artifact list -n "${NB[$slug]}" --json 2>/dev/null | python3 -c "
 import json,sys
@@ -60,7 +60,7 @@ for a in d.get('artifacts',[]):
         lo=90; hi=250; [ "${KIND[$slug]}" = "intro" ] && { lo=110; hi=250; }
         if [ "${hz:-0}" -ge 165 ] && [ "${secs:-0}" -ge $lo ] && [ "${secs:-0}" -le $hi ]; then
           mv "$tmp" "$OUTBOX/$slug.mp4"
-          grep -vP "^$slug\t" "$QUEUE" > "$QUEUE.new" && mv "$QUEUE.new" "$QUEUE"
+          grep -vP "^$slug\t" "$QUEUE" > "$QUEUE.new"; mv "$QUEUE.new" "$QUEUE"
           log "PASS-A $slug (${hz}Hz ${secs}s) -> outbox"
         else
           rm -f "$tmp"; log "FAIL-A $slug (${hz:-?}Hz ${secs:-?}s) — requeue"
