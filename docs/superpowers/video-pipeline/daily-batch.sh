@@ -57,7 +57,7 @@ for a in d.get('artifacts',[]):
         if [ ! -s "$tmp" ]; then log "DL-FAIL $slug (stays queued)"; unset "TASK[$slug]"; continue; fi
         hz=$(python3 "$PITCH" "$tmp" 2>/dev/null | grep -oP 'median F0 = \K[0-9]+')
         secs=$($FF -i "$tmp" 2>&1 | grep -oP 'Duration: \K[0-9:]+' | awk -F: '{printf "%d", $1*3600+$2*60+$3}')
-        lo=90; hi=250; [ "${KIND[$slug]}" = "intro" ] && { lo=110; hi=250; }
+        lo=90; hi=270; [ "${KIND[$slug]}" = "intro" ] && { lo=110; hi=250; }
         if [ "${hz:-0}" -ge 165 ] && [ "${secs:-0}" -ge $lo ] && [ "${secs:-0}" -le $hi ]; then
           mv "$tmp" "$OUTBOX/$slug.mp4"
           grep -vP "^$slug\t" "$QUEUE" > "$QUEUE.new"; mv "$QUEUE.new" "$QUEUE"
