@@ -1,3 +1,5 @@
+import { videoUrl } from "@/lib/videoUrl";
+
 // The model occasionally emits stray markdown beyond **bold** (e.g. ATX
 // headings, list markers) even though it's only asked for plain text.
 // Normalize those per-line before rendering so raw `#`/`-` never leak to
@@ -36,7 +38,7 @@ function renderContent(content: string) {
           key={key++}
           controls
           preload="metadata"
-          src={m[2]}
+          src={videoUrl(m[2])}
           aria-label={m[3]}
           className="my-3 block w-full max-w-md rounded-sm border border-chalk/25 bg-black"
         />,

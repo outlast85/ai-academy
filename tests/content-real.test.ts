@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { loadCourses } from "@/lib/content/load";
@@ -52,22 +52,39 @@ describe("real course files", () => {
     }
   });
 
-  it("intro videos point at real files under public/ (agents has one)", () => {
+  // Videos live in Vercel Blob (uploaded by the wiring flow), not in the repo.
+  // The manifest is appended at upload time — membership here is the typo guard.
+  const blobManifest = new Set(
+    readFileSync(
+      join(process.cwd(), "docs/superpowers/video-pipeline/blob-manifest.txt"),
+      "utf8",
+    )
+      .split("\n")
+      .filter(Boolean),
+  );
+
+  it("intro videos are uploaded to Blob (all 5 live courses have one)", () => {
     const courses = loadCourses();
     expect(courses.find((c) => c.slug === "build-ai-agents")?.introVideo).toBe(
       "/videos/build-ai-agents-intro.mp4",
     );
-    for (const c of courses.filter((c) => c.introVideo)) {
-      expect(existsSync(join(process.cwd(), "public", c.introVideo!))).toBe(true);
+    const withIntro = courses.filter((c) => c.introVideo);
+    expect(withIntro.length).toBeGreaterThanOrEqual(5);
+    for (const c of withIntro) {
+      expect(blobManifest.has(c.introVideo!), c.slug).toBe(true);
     }
   });
 
-  it("every media entry (diagram/video) points at a real file under public/", () => {
+  it("every media entry points at a real diagram under public/ or an uploaded Blob video", () => {
     const concepts = loadCourses().flatMap((c) => c.units.flatMap((u) => u.concepts));
     const withMedia = concepts.filter((c) => c.media);
-    expect(withMedia.length).toBeGreaterThanOrEqual(4); // 3 diagrams + the agent-loop lesson video
+    expect(withMedia.length).toBeGreaterThanOrEqual(4);
     for (const c of withMedia) {
-      expect(existsSync(join(process.cwd(), "public", c.media!.src)), c.id).toBe(true);
+      if (c.media!.type === "video") {
+        expect(blobManifest.has(c.media!.src), c.id).toBe(true);
+      } else {
+        expect(existsSync(join(process.cwd(), "public", c.media!.src)), c.id).toBe(true);
+      }
     }
   });
 });
