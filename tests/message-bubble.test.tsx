@@ -46,7 +46,10 @@ describe("MessageBubble", () => {
     );
     const video = screen.getByLabelText("סרטון שיעור");
     expect(video.tagName).toBe("VIDEO");
-    expect(video.getAttribute("src")).toBe("/videos/lessons/x.mp4");
+    // /videos/ paths resolve to the Blob CDN (see src/lib/videoUrl.ts)
+    expect(video.getAttribute("src")).toBe(
+      "https://celvpfyinyi4z3uy.public.blob.vercel-storage.com/videos/lessons/x.mp4",
+    );
     expect(video).toHaveAttribute("controls");
     expect(screen.queryByText(/\[\[video/)).toBeNull();
   });

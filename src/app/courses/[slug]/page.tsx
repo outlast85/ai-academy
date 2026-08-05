@@ -7,6 +7,7 @@ import { getCourse } from "@/lib/content/load";
 import { db } from "@/lib/db";
 import { getOrCreateUser } from "@/lib/users";
 import { getEnrolledSlugs } from "@/lib/enroll";
+import { videoUrl } from "@/lib/videoUrl";
 import { EnrollButton } from "@/components/EnrollButton";
 
 export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -59,7 +60,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
           <video
             controls
             preload="metadata"
-            src={course.introVideo}
+            src={videoUrl(course.introVideo)}
             className="w-full max-w-2xl rounded-sm border-2 border-chalk-dim/40 bg-black shadow-md shadow-black/30"
           />
         </section>
