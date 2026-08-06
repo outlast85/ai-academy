@@ -33,14 +33,17 @@ Invalid files fail tests and the build. Only content from these files may be tau
 `next.config.ts` traces `content/courses/**` into the build output
 (`outputFileTracingIncludes`) so deploys ship the JSON files.
 
-## Tutor engine (Phase 2A)
+## Tutor engine
 
 - Engine code: `src/lib/engine/` — pure state machine, model access only via injected
   `TextGen`/`Classify` (production impls in `src/lib/ai/gen.ts`).
 - The global teacher lives in `src/lib/engine/teacher.ts` (`TEACHER_VERSION`).
 - Model roles + env overrides: `src/lib/ai/models.ts` (never `claude-fable-*`).
-- Tracing seam: `src/lib/ai/trace.ts` (no-op; LangSmith wires in later).
+- Tracing: `src/lib/ai/trace.ts` — LangSmith via REST, env-gated on `LANGSMITH_API_KEY`
+  (tests stay offline without it).
 - Real-model smoke test: `npm run smoke:tutor` (needs `ANTHROPIC_API_KEY` in `.env.local`).
+- Lesson/intro videos are served from Vercel Blob (`src/lib/videoUrl.ts`); production
+  pipeline docs in `docs/superpowers/video-pipeline/PIPELINE.md`.
 
 ## Tutor routes + chat UI (Phase 2B)
 
