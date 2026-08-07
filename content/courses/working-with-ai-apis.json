@@ -1,0 +1,9 @@
+{
+  "slug": "working-with-ai-apis",
+  "title": { "he": "עבודה עם API של AI", "en": "Working with AI APIs" },
+  "shelf": "basics",
+  "status": "coming_soon",
+  "description": "איך קוד מדבר עם מודל AI: מפתח API, הקריאה הראשונה שלכם, function calling, streaming — וכמה כל זה עולה. הגשר בין להבין AI לבין לבנות איתו.",
+  "estimatedHours": 4,
+  "units": []
+}
