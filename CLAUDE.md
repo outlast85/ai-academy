@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 AI Academy (working name): a Hebrew-first web app where an AI tutor teaches AI courses using a verified learning loop (teach → MCQ → cold exam → gate). The product spec is `docs/superpowers/specs/2026-07-20-hebrew-ai-learning-app-design.md` — it is the authoritative record of product decisions (catalog, teacher rules, model policy, business rules). Implementation plans live in `docs/superpowers/plans/`. Read the spec before changing product behavior.
 
-Catalog today: 11 courses — 5 live with 4 units each (agents, ai-basics, python-for-ai, reliable-ai, ncp-aai-prep; 103 concepts, missions, intro videos on all 5) plus 6 zero-unit `coming_soon` demand-meter cards that must never be live.
+Catalog today: 16 courses — 5 live with 4 units each (agents, ai-basics, python-for-ai, reliable-ai, ncp-aai-prep; 103 concepts, missions, intro videos on all 5) plus 11 zero-unit `coming_soon` demand-meter cards that must never be live.
 
 ## Commands
 

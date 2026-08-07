@@ -1,0 +1,9 @@
+{
+  "slug": "git-github",
+  "title": { "he": "Git ו-GitHub מאפס", "en": "Git & GitHub from Zero" },
+  "shelf": "basics",
+  "status": "coming_soon",
+  "description": "הכלי ששומר כל גרסה של העבודה שלכם: שינויים (commits), ענפים (branches), ושיתוף ב-GitHub — הבסיס לכל פרויקט קוד, וחובה למי שעובד עם Claude Code.",
+  "estimatedHours": 3,
+  "units": []
+}
