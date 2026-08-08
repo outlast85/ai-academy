@@ -6,7 +6,7 @@ import { loadCourses } from "@/lib/content/load";
 describe("real course files", () => {
   it("all validate; the 5 built courses are live, demand meters stay coming_soon", () => {
     const courses = loadCourses(); // default dir = content/courses
-    expect(courses.length).toBe(16);
+    expect(courses.length).toBe(17);
     const live = courses.filter((c) => c.status === "live");
     expect(live.map((c) => c.slug).sort()).toEqual([
       "ai-basics",
