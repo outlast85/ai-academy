@@ -1,9 +1,0 @@
-{
-  "slug": "langchain",
-  "title": { "he": "LangChain מאפס", "en": "LangChain from Zero" },
-  "shelf": "applied",
-  "status": "coming_soon",
-  "description": "הספרייה המוכרת ביותר לבניית אפליקציות עם מודלים: שרשראות (chains), טעינת מסמכים, זיכרון וכלים — כולל מתי עדיף לוותר על framework ולבנות לבד.",
-  "estimatedHours": 5,
-  "units": []
-}
