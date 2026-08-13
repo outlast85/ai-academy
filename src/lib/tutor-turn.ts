@@ -5,6 +5,7 @@ import { buildRecap, gapDays, needsRecap } from "./engine/recap";
 import { parseState } from "./engine/state";
 import {
   beginRecap,
+  gotoConcept,
   handleTurn,
   startTurn,
   type TurnResult,
@@ -20,9 +21,12 @@ export const turnBodySchema = z
     slug: z.string().min(1),
     start: z.boolean().optional(),
     message: z.string().min(1).max(4000).optional(),
+    // Student navigation: conceptId to jump BACK to for review (owner feature
+    // 2026-08-13). Validated server-side in runTutorTurn.
+    goto: z.string().min(1).optional(),
   })
-  .refine((b) => b.start === true || typeof b.message === "string", {
-    message: "message required unless start",
+  .refine((b) => b.start === true || typeof b.message === "string" || typeof b.goto === "string", {
+    message: "message required unless start or goto",
   });
 
 export type TurnDb = SessionDb & CapDb & ProgressReadDb;
@@ -48,7 +52,7 @@ export async function runTutorTurn(opts: {
   db: TurnDb;
   user: { id: string };
   course: Course;
-  body: { slug: string; start?: boolean; message?: string };
+  body: { slug: string; start?: boolean; message?: string; goto?: string };
   now: Date;
   cap: number;
 }): Promise<TurnOutcome> {
@@ -69,6 +73,30 @@ export async function runTutorTurn(opts: {
     unit,
   };
   const exam = buildExam(unit);
+
+  if (body.goto) {
+    // Server-authoritative navigation gate: only concepts strictly BEHIND the
+    // frontier (nothing unlearned is reachable), never mid-exam or mid-warm-up.
+    // Leaving a pending mission is fine — returning re-runs its gate.
+    const targetIndex = unit.concepts.findIndex((c) => c.id === body.goto);
+    const frontier = state.reviewReturnIndex ?? state.conceptIndex;
+    if (
+      targetIndex < 0 ||
+      targetIndex >= frontier ||
+      state.phase === "unit_exam" ||
+      state.phase === "recap"
+    ) {
+      return { kind: "noop" };
+    }
+    const result = await gotoConcept(deps, ctx, state, targetIndex);
+    return {
+      kind: "turn",
+      sessionId: session.id,
+      unit,
+      userMessage: `⏪ חזרה לשיעור: ${unit.concepts[targetIndex].title}`,
+      result,
+    };
+  }
 
   if (body.start) {
     const history = await hasMessages(db, session.id);

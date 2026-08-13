@@ -13,10 +13,18 @@ export function ChatPanel({
   slug,
   initialMessages,
   autoStart,
+  concepts = [],
+  frontierIndex = 0,
 }: {
   slug: string;
   initialMessages: Msg[];
   autoStart: boolean;
+  /** Ordered concepts of the current unit — powers the review picker. */
+  concepts?: { id: string; title: string }[];
+  /** How far the student has advanced; only earlier concepts are reviewable.
+   * Server-rendered, so it can lag within a session — the server re-validates
+   * every jump, a stale pick is just a no-op. */
+  frontierIndex?: number;
 }) {
   const [messages, setMessages] = useState<Msg[]>(initialMessages);
   const [draft, setDraft] = useState("");
@@ -28,7 +36,7 @@ export function ChatPanel({
   const started = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  async function runTurn(body: { slug: string; start?: true; message?: string }) {
+  async function runTurn(body: { slug: string; start?: true; message?: string; goto?: string }) {
     setStreaming("");
     setError(null);
     try {
@@ -89,8 +97,77 @@ export function ChatPanel({
     void runTurn({ slug, message: text });
   }
 
+  // "Start this lesson over" rides the chat command so it shows in history.
+  function restartLesson() {
+    if (streaming !== null) return;
+    setMessages((m) => [...m, { role: "user", content: "מהתחלה" }]);
+    void runTurn({ slug, message: "מהתחלה" });
+  }
+
+  function reviewConcept(id: string) {
+    if (!id || streaming !== null) return;
+    const title = concepts.find((c) => c.id === id)?.title ?? "";
+    setMessages((m) => [...m, { role: "user", content: `⏪ חזרה לשיעור: ${title}` }]);
+    void runTurn({ slug, goto: id });
+  }
+
+  async function restartCourse() {
+    if (streaming !== null) return;
+    // The only destructive control — double-checked with the student.
+    if (!window.confirm("להתחיל את הקורס מחדש? כל ההתקדמות בקורס הזה תימחק לצמיתות.")) return;
+    setError(null);
+    try {
+      const res = await fetch("/api/tutor/restart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug }),
+      });
+      if (!res.ok) throw new Error(`http ${res.status}`);
+      window.location.reload();
+    } catch {
+      setError("איפוס הקורס נכשל. נסו שוב.");
+    }
+  }
+
+  const reviewable = concepts.slice(0, frontierIndex);
+
   return (
     <div className="flex h-[70vh] flex-col">
+      {/* navigation toolbar: review picker + lesson restart + course restart */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-chalk/15 pb-2 text-xs text-chalk-dim">
+        {reviewable.length > 0 && (
+          <select
+            value=""
+            onChange={(e) => reviewConcept(e.target.value)}
+            disabled={streaming !== null}
+            aria-label="חזרה לשיעור קודם"
+            className="rounded border border-chalk/25 bg-transparent px-2 py-1 text-chalk-dim outline-none disabled:opacity-50"
+          >
+            <option value="" disabled>
+              ⏪ חזרה לשיעור קודם…
+            </option>
+            {reviewable.map((c) => (
+              <option key={c.id} value={c.id} className="bg-board-deep text-chalk">
+                {c.title}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          onClick={restartLesson}
+          disabled={streaming !== null}
+          className="rounded border border-chalk/25 px-2 py-1 hover:text-chalk disabled:opacity-50"
+        >
+          התחל שיעור מחדש
+        </button>
+        <button
+          onClick={restartCourse}
+          disabled={streaming !== null}
+          className="mr-auto rounded border border-[#ffb3a0]/40 px-2 py-1 text-[#ffb3a0]/80 hover:text-[#ffb3a0] disabled:opacity-50"
+        >
+          התחל את הקורס מחדש
+        </button>
+      </div>
       <div className="flex-1 space-y-3 overflow-y-auto pb-4">
         {messages.map((m, i) => (
           <MessageBubble key={i} role={m.role} content={m.content} />

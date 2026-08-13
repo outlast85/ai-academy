@@ -19,12 +19,17 @@ export const sessionStateSchema = z.object({
   // actually picked. .nullable().default(null) keeps old persisted states
   // parsing cleanly.
   lastWrongIndex: z.number().int().min(0).nullable().default(null),
+  // Review mode (student navigation, 2026-08-13): when the student jumps BACK
+  // to an earlier concept, this holds the frontier conceptIndex to return to
+  // once the review's check is answered. null = not reviewing. Review passes
+  // skip the mission gate (the frontier already gated it).
+  reviewReturnIndex: z.number().int().min(0).nullable().default(null),
 });
 
 export type SessionState = z.infer<typeof sessionStateSchema>;
 
 export function initialState(): SessionState {
-  return { phase: "teaching", conceptIndex: 0, mcqIndex: 0, examAnswers: [], warmupQueue: [], reteachCount: 0, missionAttempts: 0, lastWrongIndex: null };
+  return { phase: "teaching", conceptIndex: 0, mcqIndex: 0, examAnswers: [], warmupQueue: [], reteachCount: 0, missionAttempts: 0, lastWrongIndex: null, reviewReturnIndex: null };
 }
 
 export function parseState(json: unknown): SessionState {

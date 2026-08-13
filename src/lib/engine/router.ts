@@ -7,6 +7,7 @@ export type Intent =
   | "question"
   | "confused"
   | "whats_next"
+  | "restart_concept"
   | "offtopic";
 
 const INTENT_LABELS = ["quiz_consent", "question", "confused", "whats_next", "offtopic"] as const;
@@ -14,6 +15,11 @@ const INTENT_LABELS = ["quiz_consent", "question", "confused", "whats_next", "of
 const HEBREW_LETTERS = ["א", "ב", "ג", "ד"];
 const CONSENT_WORDS = new Set(["כן", "מוכן", "מוכנה", "בדיקה", "יאללה", "קדימה"]);
 const NEXT_WORDS = new Set(["מה הלאה", "הלאה", "דלג", "תדלג", "נמשיך"]);
+// Restart the CURRENT lesson from scratch (owner feature 2026-08-13).
+// Deterministic-only — not a classifier label: exact phrases, no model cost.
+// «הסבר שוב»-style phrasings stay with the classifier's "confused" (reteach
+// ladder = a different method); restart means the canonical lesson again.
+const RESTART_WORDS = new Set(["מהתחלה", "מההתחלה", "התחל מחדש", "תתחיל מחדש", "תסביר מהתחלה", "תסביר מההתחלה", "עוד פעם מהתחלה"]);
 
 const ROUTER_SYSTEM = [
   "אתה מסווג הודעות של תלמיד בשיעור. החזר בדיוק תווית אחת:",
@@ -45,6 +51,7 @@ export async function routeMessage(
 
   if (CONSENT_WORDS.has(text)) return { intent: "quiz_consent" };
   if (NEXT_WORDS.has(text)) return { intent: "whats_next" };
+  if (RESTART_WORDS.has(text)) return { intent: "restart_concept" };
 
   const label = await deps.classify({ system: ROUTER_SYSTEM, message, labels: INTENT_LABELS });
   return { intent: label as Intent };

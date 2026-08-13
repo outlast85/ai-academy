@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { handleTurn, startTurn, studentTurn, type TutorCtx } from "@/lib/engine/tutor";
+import { gotoConcept, handleTurn, startTurn, studentTurn, type TutorCtx } from "@/lib/engine/tutor";
 import { buildExam } from "@/lib/engine/examiner";
 import { initialState } from "@/lib/engine/state";
 import type { Mcq, Unit } from "@/lib/content/schema";
@@ -260,6 +260,85 @@ describe("v12: situational context + deterministic hand-back (owner bug, caught 
     expect(call.turns.at(-1).content).toContain("שאלה על ראשון?");
     expect(r.replies[0]).toBe("הסבר מחדש");
     expect(r.replies[1]).toContain("שאלה על ראשון?");
+  });
+});
+
+describe("student navigation (owner feature 2026-08-13)", () => {
+  it("restart words re-teach the current concept with fresh counters, no effects", async () => {
+    const d = deps("שיעור טרי");
+    const state = { ...initialState(), phase: "quizzing" as const, reteachCount: 2, lastWrongIndex: 0 };
+    const r = await studentTurn(d, ctx, state, "מהתחלה");
+    expect(r.replies[0]).toBe("שיעור טרי");
+    expect(r.replies[1]).toContain("שאלה על ראשון?");
+    expect(r.state.phase).toBe("quizzing");
+    expect(r.state.reteachCount).toBe(0);
+    expect(r.state.lastWrongIndex).toBeNull();
+    expect(r.effects).toEqual([]);
+  });
+
+  it("restart mid-exam yields the deterministic midway reminder, exam untouched", async () => {
+    const exam: Mcq[] = [{ stem: "שאלת מבחן 1?", options: ["נכון", "רע"], correctIndex: 0, why: "w" }];
+    const d = deps();
+    const state = { ...initialState(), phase: "unit_exam" as const, conceptIndex: 2 };
+    const r = await handleTurn(d, ctx, exam, state, "מהתחלה");
+    expect(r.replies[0]).toContain("אנחנו באמצע המבחן");
+    expect(r.replies[0]).toContain("שאלת מבחן 1?");
+    expect(r.state).toEqual(state);
+    expect(d.gen).not.toHaveBeenCalled();
+  });
+
+  it("gotoConcept jumps back, announces the review, and records the frontier", async () => {
+    const d = deps("שיעור רענון");
+    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 1 };
+    const r = await gotoConcept(d, ctx, state, 0);
+    expect(r.replies[0]).toContain("מושג ראשון");    // the announce line
+    expect(r.replies[1]).toBe("שיעור רענון");        // the lesson
+    expect(r.replies[2]).toContain("שאלה על ראשון?"); // its check
+    expect(r.state.conceptIndex).toBe(0);
+    expect(r.state.reviewReturnIndex).toBe(1);
+    expect(r.state.phase).toBe("quizzing");
+    expect(r.effects).toEqual([]);
+  });
+
+  it("a correct review answer returns to the frontier — mission NOT re-gated", async () => {
+    const withMission = {
+      ...unit,
+      concepts: [
+        { ...unit.concepts[0], mission: { tool: "כלי", task: "משימה", evidencePrompt: "הדבק" } },
+        unit.concepts[1],
+      ],
+    } as unknown as typeof unit;
+    const d = deps("שיעור חזית");
+    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 0, reviewReturnIndex: 1 };
+    const r = await studentTurn(d, { ...ctx, unit: withMission }, state, "2"); // correct for c1
+    expect(r.replies[0]).toContain("1 מתוך 1");
+    expect(r.replies[0]).toContain("ממשיכים מאיפה שהיינו"); // review-return note
+    expect(r.replies[1]).toBe("שיעור חזית");                // frontier re-taught
+    expect(r.replies[2]).toContain("שאלה על שני?");
+    expect(r.state.phase).toBe("quizzing");                  // NOT "mission"
+    expect(r.state.conceptIndex).toBe(1);
+    expect(r.state.reviewReturnIndex).toBeNull();
+    expect(r.effects).toContainEqual({ kind: "debt_cleared", conceptId: "c1" });
+  });
+
+  it("a review past the last concept returns to the exam offer", async () => {
+    const d = deps();
+    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 1, reviewReturnIndex: 2 };
+    const r = await studentTurn(d, ctx, state, "1"); // correct for c2
+    expect(r.replies[0]).toContain("ממשיכים מאיפה שהיינו");
+    expect(r.replies[1]).toContain("מבחן היחידה");
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.state.reviewReturnIndex).toBeNull();
+  });
+
+  it("skipping a review returns to the frontier WITHOUT logging debt", async () => {
+    const d = deps("שיעור חזית");
+    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 0, reviewReturnIndex: 1 };
+    const r = await studentTurn(d, ctx, state, "נמשיך");
+    expect(r.replies[0]).toContain("חוזרים לאיפה שהיינו");
+    expect(r.state.conceptIndex).toBe(1);
+    expect(r.state.reviewReturnIndex).toBeNull();
+    expect(r.effects).toEqual([]); // no debt — the concept was already passed
   });
 });
 

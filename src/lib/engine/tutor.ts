@@ -128,6 +128,60 @@ async function teachAndCheck(
   return { state: quizzing, replies: [lesson, renderMcq(currentMcq(ctx, quizzing))] };
 }
 
+const REVIEW_RETURN = "סיימנו את החזרה — ממשיכים מאיפה שהיינו! 🙂";
+const REVIEW_SKIPPED = "אין בעיה — חוזרים לאיפה שהיינו.";
+
+/** Ends a review detour: back at the frontier concept (re-taught as a quick
+ * refresher) or the exam offer when the frontier sits past the last concept. */
+async function returnToFrontier(
+  deps: TutorDeps,
+  ctx: TutorCtx,
+  state: SessionState,
+): Promise<{ state: SessionState; replies: string[] }> {
+  const frontier: SessionState = {
+    ...state,
+    conceptIndex: state.reviewReturnIndex ?? state.conceptIndex,
+    reviewReturnIndex: null,
+    mcqIndex: 0,
+    reteachCount: 0,
+    missionAttempts: 0,
+    lastWrongIndex: null,
+  };
+  if (frontier.conceptIndex >= ctx.unit.concepts.length) {
+    return { state: { ...frontier, phase: "quiz_offer" }, replies: [EXAM_OFFER] };
+  }
+  return teachAndCheck(deps, ctx, frontier);
+}
+
+/** Student navigation (owner feature 2026-08-13): jump BACK to an earlier
+ * concept for review. The route validates the target server-side (must sit
+ * strictly before the frontier); the engine records where to return and
+ * re-teaches the target. Jumping while already reviewing keeps the ORIGINAL
+ * frontier. */
+export async function gotoConcept(
+  deps: TutorDeps,
+  ctx: TutorCtx,
+  state: SessionState,
+  targetIndex: number,
+): Promise<TurnResult> {
+  const frontier = state.reviewReturnIndex ?? state.conceptIndex;
+  const taught = await teachAndCheck(deps, ctx, {
+    ...state,
+    conceptIndex: targetIndex,
+    reviewReturnIndex: frontier,
+    mcqIndex: 0,
+    reteachCount: 0,
+    missionAttempts: 0,
+    lastWrongIndex: null,
+  });
+  const title = ctx.unit.concepts[targetIndex].title;
+  return {
+    state: taught.state,
+    replies: [`⏪ חוזרים למושג «${title}» לרענון.`, ...taught.replies],
+    effects: [],
+  };
+}
+
 export async function startTurn(deps: TutorDeps, ctx: TutorCtx, state: SessionState): Promise<TurnResult> {
   const taught = await teachAndCheck(deps, ctx, state);
   return { state: taught.state, replies: taught.replies, effects: [] };
@@ -279,6 +333,7 @@ async function missionTurn(
       };
     }
     case "confused":
+    case "restart_concept": // mid-mission, "restart" re-anchors on the mission brief
       return { state, replies: [renderMission(mission)], effects: [] };
     case "question": {
       // The mission task joins the allowed material — teacher rule 4 (only
@@ -362,6 +417,17 @@ export async function studentTurn(
           { kind: "concept_passed", conceptId: concept.id },
           { kind: "debt_cleared", conceptId: concept.id },
         ];
+        // Review detour answered — return to the frontier. The mission gate is
+        // NOT re-run here: the original pass already gated it, and a review
+        // pass legitimately clears this concept's debt.
+        if (state.reviewReturnIndex !== null) {
+          const back = await returnToFrontier(deps, ctx, state);
+          return {
+            state: back.state,
+            replies: [`${review}\n\n${REVIEW_RETURN}`, ...back.replies],
+            effects,
+          };
+        }
         // Understanding verified — if the concept carries a mission, hands-on
         // work gates the advance (evidence over self-report, spec 2026-07-29).
         if (concept.mission) {
@@ -418,12 +484,47 @@ export async function studentTurn(
 
     case "whats_next": {
       if (!concept) break;
+      // Abandoning a REVIEW isn't a skip — the concept was already passed, so
+      // no debt; just go back to where the student was.
+      if (state.reviewReturnIndex !== null) {
+        const back = await returnToFrontier(deps, ctx, state);
+        return {
+          state: back.state,
+          replies: [`${REVIEW_SKIPPED}\n\n${back.replies[0]}`, ...back.replies.slice(1)],
+          effects: [],
+        };
+      }
       const adv = await advanceAfterConcept(deps, ctx, state);
       return {
         state: adv.state,
         replies: [`אין בעיה — רשמתי לחזור על זה בהמשך.\n\n${adv.replies[0]}`, ...adv.replies.slice(1)],
         effects: [{ kind: "debt_logged", conceptId: concept.id }],
       };
+    }
+
+    case "restart_concept": {
+      // Owner feature: start the CURRENT lesson over — the canonical lesson
+      // again with fresh counters. No progress rows are touched. Mid-exam the
+      // exam wins; at the exam offer there is no lesson to restart.
+      if (state.phase === "unit_exam") {
+        const mcq = ctx.exam?.[state.mcqIndex];
+        return {
+          state,
+          replies: [mcq ? `${EXAM_MIDWAY}\n\n${renderMcq(mcq)}` : EXAM_MIDWAY],
+          effects: [],
+        };
+      }
+      if (!concept) {
+        return { state, replies: [EXAM_OFFER], effects: [] };
+      }
+      const taught = await teachAndCheck(deps, ctx, {
+        ...state,
+        mcqIndex: 0,
+        reteachCount: 0,
+        missionAttempts: 0,
+        lastWrongIndex: null,
+      });
+      return { state: taught.state, replies: taught.replies, effects: [] };
     }
 
     case "offtopic": {

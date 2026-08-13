@@ -72,6 +72,7 @@ describe("turnBodySchema", () => {
   it("accepts start-only and message bodies, rejects empty", () => {
     expect(turnBodySchema.safeParse({ slug: "c", start: true }).success).toBe(true);
     expect(turnBodySchema.safeParse({ slug: "c", message: "היי" }).success).toBe(true);
+    expect(turnBodySchema.safeParse({ slug: "c", goto: "concept-id" }).success).toBe(true);
     expect(turnBodySchema.safeParse({ slug: "c" }).success).toBe(false);
     expect(turnBodySchema.safeParse({ slug: "c", message: "" }).success).toBe(false);
   });
@@ -146,5 +147,55 @@ describe("runTutorTurn", () => {
     const d = deps("שיעור");
     const r = await runTutorTurn({ deps: d, db, user, course, body: { slug: "course", message: "היי" }, now, cap: 200 });
     expect(r.kind).toBe("turn");
+  });
+});
+
+describe("runTutorTurn — goto navigation gate (server-authoritative)", () => {
+  // Two concepts so a frontier can sit past a reviewable target.
+  const twoConceptCourse = {
+    ...course,
+    units: [
+      {
+        ...(course.units[0] as object),
+        concepts: [
+          (course.units[0] as { concepts: unknown[] }).concepts[0],
+          {
+            id: "c2",
+            title: "מושג שני",
+            teachingNotes: "עובדות שניות.",
+            mcqs: [{ stem: "שאלה שנייה?", options: ["נכון", "רע"], correctIndex: 0, why: "כי" }],
+          },
+        ],
+      },
+    ],
+  } as unknown as Course;
+
+  it("allows jumping back behind the frontier and records the visible user action", async () => {
+    const state: SessionState = { ...initialState(), phase: "quizzing", conceptIndex: 1 };
+    const db = fakeDb({ hasHistory: true, state });
+    const d = deps("שיעור רענון");
+    const r = await runTutorTurn({ deps: d, db, user, course: twoConceptCourse, body: { slug: "course", goto: "c1" }, now, cap: 200 });
+    expect(r.kind).toBe("turn");
+    if (r.kind !== "turn") return;
+    expect(r.userMessage).toContain("⏪ חזרה לשיעור");
+    expect(r.result.state.conceptIndex).toBe(0);
+    expect(r.result.state.reviewReturnIndex).toBe(1);
+  });
+
+  it("rejects the frontier itself, unknown ids, and mid-exam jumps as noops", async () => {
+    const atFrontier: SessionState = { ...initialState(), phase: "quizzing", conceptIndex: 1 };
+    const dbA = fakeDb({ hasHistory: true, state: atFrontier });
+    expect(
+      (await runTutorTurn({ deps: deps(), db: dbA, user, course: twoConceptCourse, body: { slug: "course", goto: "c2" }, now, cap: 200 })).kind,
+    ).toBe("noop");
+    const dbB = fakeDb({ hasHistory: true, state: atFrontier });
+    expect(
+      (await runTutorTurn({ deps: deps(), db: dbB, user, course: twoConceptCourse, body: { slug: "course", goto: "nope" }, now, cap: 200 })).kind,
+    ).toBe("noop");
+    const midExam: SessionState = { ...initialState(), phase: "unit_exam", conceptIndex: 2, mcqIndex: 0, examAnswers: [] };
+    const dbC = fakeDb({ hasHistory: true, state: midExam });
+    expect(
+      (await runTutorTurn({ deps: deps(), db: dbC, user, course: twoConceptCourse, body: { slug: "course", goto: "c1" }, now, cap: 200 })).kind,
+    ).toBe("noop");
   });
 });

@@ -26,6 +26,14 @@ describe("routeMessage deterministic shortcuts", () => {
     expect(classify).toHaveBeenCalled();
   });
 
+  it("maps restart words deterministically without a model call", async () => {
+    const state = { ...initialState(), phase: "quizzing" as const };
+    expect((await routeMessage({ classify: never }, state, "מהתחלה", 3)).intent).toBe("restart_concept");
+    expect((await routeMessage({ classify: never }, state, "התחל מחדש", 3)).intent).toBe("restart_concept");
+    expect((await routeMessage({ classify: never }, state, "תסביר מהתחלה!", 3)).intent).toBe("restart_concept");
+    expect(never).not.toHaveBeenCalled();
+  });
+
   it("recognizes quiz consent words in quiz_offer phase", async () => {
     const state = { ...initialState(), phase: "quiz_offer" as const };
     expect((await routeMessage({ classify: never }, state, "מוכן", 0)).intent).toBe("quiz_consent");

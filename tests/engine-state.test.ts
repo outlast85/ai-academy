@@ -12,12 +12,13 @@ describe("session state", () => {
       reteachCount: 0,
       missionAttempts: 0,
       lastWrongIndex: null,
+      reviewReturnIndex: null,
     });
   });
 
   it("states persisted before reteachCount/missionAttempts/lastWrongIndex existed parse with the defaults", () => {
     const old = { phase: "quizzing", conceptIndex: 1, mcqIndex: 0, examAnswers: [], warmupQueue: [] };
-    expect(parseState(old)).toEqual({ ...old, reteachCount: 0, missionAttempts: 0, lastWrongIndex: null });
+    expect(parseState(old)).toEqual({ ...old, reteachCount: 0, missionAttempts: 0, lastWrongIndex: null, reviewReturnIndex: null });
   });
 
   it("round-trips a valid state and falls back on garbage", () => {

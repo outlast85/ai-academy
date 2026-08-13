@@ -7,6 +7,7 @@ import { getCourse } from "@/lib/content/load";
 import { resolveCurrentUnit } from "@/lib/progress";
 import { getOrCreateSession, loadMessages } from "@/lib/chat-session";
 import { needsRecap } from "@/lib/engine/recap";
+import { parseState } from "@/lib/engine/state";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { chalkTitle } from "@/lib/fonts";
 
@@ -54,6 +55,14 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
   const session = await getOrCreateSession(db, user.id, course.slug, resolved.unit.id);
   const messages = await loadMessages(db, session.id);
   const recapDue = messages.length > 0 && needsRecap(session.lastActiveAt, new Date());
+  // Navigation props: only concepts BEHIND the frontier are reviewable; the
+  // server re-validates every jump, so this is display data, not authority.
+  const state = parseState(session.state);
+  const frontierIndex = Math.min(
+    state.reviewReturnIndex ?? state.conceptIndex,
+    resolved.unit.concepts.length,
+  );
+  const concepts = resolved.unit.concepts.map((c) => ({ id: c.id, title: c.title }));
 
   return (
     <Board>
@@ -68,6 +77,8 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
         slug={course.slug}
         initialMessages={messages}
         autoStart={messages.length === 0 || recapDue}
+        concepts={concepts}
+        frontierIndex={frontierIndex}
       />
     </Board>
   );
