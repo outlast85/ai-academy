@@ -34,9 +34,13 @@
 // own question (rule 7 + answer prompt). Exam situations withhold the correct
 // answer: exams stay un-tippable.
 
-export const TEACHER_VERSION = 12;
+// v13 (2026-08-13, owner): the post-lesson consent gate is GONE — «שאלות, או
+// שנעבור לבדיקה?» asked permission to check; the check now follows the lesson
+// immediately as its own message. Safe because v12 made side conversations
+// non-destructive: a student who asks instead of answering gets the answer and
+// then the question back, deterministically. The unit-exam offer stays gated.
 
-export const QUIZ_OFFER = "שאלות, או שנעבור לבדיקה?";
+export const TEACHER_VERSION = 13;
 
 /** Media marker the chat UI renders as an inline framed diagram. Deterministic
  * and engine-appended (like QUIZ_OFFER) — the model never emits it, so it stays

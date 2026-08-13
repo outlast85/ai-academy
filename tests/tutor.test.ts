@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import { handleTurn, startTurn, studentTurn, type TutorCtx } from "@/lib/engine/tutor";
 import { buildExam } from "@/lib/engine/examiner";
 import { initialState } from "@/lib/engine/state";
-import { QUIZ_OFFER } from "@/lib/engine/teacher";
 import type { Mcq, Unit } from "@/lib/content/schema";
 
 const unit = {
@@ -37,12 +36,13 @@ function deps(genText = "טקסט לימוד מהמודל") {
 }
 
 describe("startTurn", () => {
-  it("teaches concept 0 and appends the quiz offer itself", async () => {
+  it("teaches concept 0 and immediately poses its check — no consent gate (v13)", async () => {
     const d = deps();
     const r = await startTurn(d, ctx, initialState());
-    expect(r.replies).toHaveLength(1);
-    expect(r.replies[0].endsWith(QUIZ_OFFER)).toBe(true);
-    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.replies).toHaveLength(2);
+    expect(r.replies[0]).toBe("טקסט לימוד מהמודל"); // the lesson, nothing appended
+    expect(r.replies[1]).toContain("שאלה על ראשון?"); // the check, as its own bubble
+    expect(r.state.phase).toBe("quizzing");
     const genCall = d.gen.mock.calls[0][0];
     expect(genCall.system).toContain("מושג אחד");
     expect(genCall.turns.at(-1).content).toContain("עובדות על מושג ראשון.");
@@ -62,9 +62,9 @@ describe("startTurn", () => {
     } as unknown as typeof unit;
     const r = await startTurn(d, { ...ctx, unit: withMedia }, initialState());
     expect(r.replies[0]).toContain("[[diagram:/diagrams/x.svg|ציור]]");
-    // marker sits before the quiz offer, which stays last
-    expect(r.replies[0].endsWith(QUIZ_OFFER)).toBe(true);
-    expect(r.replies[0].indexOf("[[diagram")).toBeLessThan(r.replies[0].indexOf(QUIZ_OFFER));
+    // marker ends the lesson bubble; the check follows as its own reply (v13)
+    expect(r.replies[0].endsWith("[[diagram:/diagrams/x.svg|ציור]]")).toBe(true);
+    expect(r.replies[1]).toContain("שאלה על ראשון?");
   });
 
   it("appends a video marker when the concept's media is a lesson video", async () => {
@@ -81,7 +81,8 @@ describe("startTurn", () => {
     } as unknown as typeof unit;
     const r = await startTurn(d, { ...ctx, unit: withVideo }, initialState());
     expect(r.replies[0]).toContain("[[video:/videos/lessons/x.mp4|סרטון שיעור]]");
-    expect(r.replies[0].endsWith(QUIZ_OFFER)).toBe(true);
+    expect(r.replies[0].endsWith("[[video:/videos/lessons/x.mp4|סרטון שיעור]]")).toBe(true);
+    expect(r.replies[1]).toContain("שאלה על ראשון?");
   });
 
   it("adds no diagram marker when the concept has no media", async () => {
@@ -110,9 +111,10 @@ describe("quiz flow", () => {
     expect(r.replies[0]).toContain("✅");
     expect(r.effects).toContainEqual({ kind: "concept_passed", conceptId: "c1" });
     expect(r.effects).toContainEqual({ kind: "debt_cleared", conceptId: "c1" });
-    expect(r.replies[1].endsWith(QUIZ_OFFER)).toBe(true); // next concept taught
+    expect(r.replies[1]).toBe("טקסט לימוד מהמודל"); // next concept taught...
+    expect(r.replies[2]).toContain("שאלה על שני?");  // ...with its check, immediately (v13)
     expect(r.state.conceptIndex).toBe(1);
-    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.state.phase).toBe("quizzing");
   });
 
   it("wrong answer → 0/1 review with correct answer, reteach, same question re-asked", async () => {

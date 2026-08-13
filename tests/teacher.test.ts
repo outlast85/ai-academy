@@ -7,7 +7,6 @@ import {
   buildAnswerPrompt,
   renderTeachingQuizSituation,
   renderExamQuizSituation,
-  QUIZ_OFFER,
   TEACHER_VERSION,
 } from "@/lib/engine/teacher";
 
@@ -110,8 +109,7 @@ describe("teacher config", () => {
     expect(exam).toContain("בלי לרמוז");
   });
 
-  it("exports the exact quiz-offer string and a version", () => {
-    expect(QUIZ_OFFER).toBe("שאלות, או שנעבור לבדיקה?");
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(12);
+  it("exports a version — v13 dropped the post-lesson consent gate (no more QUIZ_OFFER)", () => {
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(13);
   });
 });

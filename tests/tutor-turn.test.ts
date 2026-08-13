@@ -104,7 +104,8 @@ describe("runTutorTurn", () => {
     if (r.kind !== "turn") return;
     expect(r.userMessage).toBeNull();
     expect(r.result.replies[0]).toContain("שיעור ראשון");
-    expect(r.result.state.phase).toBe("quiz_offer");
+    expect(r.result.replies[1]).toBeDefined(); // the concept's check follows immediately (v13)
+    expect(r.result.state.phase).toBe("quizzing");
     expect(d.gen.mock.calls[0][0].system).toContain("מושג אחד");
   });
 

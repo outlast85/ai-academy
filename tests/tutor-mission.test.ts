@@ -89,7 +89,7 @@ describe("mission evidence", () => {
       .mockResolvedValueOnce("PASS\nשתי התשובות שונות — מצוין.") // verifier
       .mockResolvedValueOnce("שיעור על המושג הבא"); // next teach
     const r = await handleTurn(d, ctx, exam, missionState(), EVIDENCE);
-    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.state.phase).toBe("quizzing"); // next concept's check is already posed (v13)
     expect(r.state.conceptIndex).toBe(1);
     expect(r.state.missionAttempts).toBe(0);
     expect(r.replies[0]).toContain("המשימה הושלמה");
@@ -152,7 +152,7 @@ describe("mission non-evidence turns", () => {
   it("«נמשיך» skips: mission_skipped + debt, advances to the next concept", async () => {
     const d = deps("שיעור על המושג הבא");
     const r = await handleTurn(d, ctx, exam, missionState(1), "נמשיך");
-    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.state.phase).toBe("quizzing"); // next concept's check is already posed (v13)
     expect(r.state.conceptIndex).toBe(1);
     expect(r.replies[0]).toContain("רשמתי לחזור על המושג הזה");
     expect(r.effects).toEqual([

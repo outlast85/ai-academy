@@ -96,14 +96,15 @@ describe("warm-up turns via handleTurn", () => {
     ]);
   });
 
-  it("last warm-up answered → resume: teach current concept, phase quiz_offer, queue empty", async () => {
+  it("last warm-up answered → resume: teach current concept + its check, queue empty", async () => {
     const d = deps("שיעור על מושג שני");
     const lastOne: SessionState = { ...midUnit, phase: "recap", warmupQueue: ["c1"] };
     const r = await handleTurn(d, ctx, exam, lastOne, "2");
     expect(r.replies[0]).toContain("1 מתוך 1");
     expect(r.replies[1]).toContain("החימום הושלם");
     expect(r.replies[1]).toContain("שיעור על מושג שני");
-    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.replies[2]).toBeDefined(); // the concept's check follows immediately (v13)
+    expect(r.state.phase).toBe("quizzing");
     expect(r.state.warmupQueue).toEqual([]);
     expect(r.state.conceptIndex).toBe(1); // position preserved
   });

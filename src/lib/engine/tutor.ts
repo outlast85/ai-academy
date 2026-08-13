@@ -2,7 +2,6 @@ import type { TextGen, Classify } from "../ai/models";
 import type { Unit, Mcq, Mission } from "../content/schema";
 import type { Effect } from "../progress";
 import {
-  QUIZ_OFFER,
   buildAnswerPrompt,
   buildConfusedReteachPrompt,
   buildReteachPrompt,
@@ -110,15 +109,28 @@ async function teachConcept(deps: TutorDeps, ctx: TutorCtx, state: SessionState)
     system: system(ctx),
     turns: [{ role: "user", content: buildTeachPrompt(concept) }],
   });
-  // Show the concept's media (diagram or lesson video) between the lesson and
-  // the quiz offer. QUIZ_OFFER stays last so the `endsWith(QUIZ_OFFER)` contract holds.
+  // The concept's media (diagram or lesson video) trails the lesson text; the
+  // check question follows as its own reply (see teachAndCheck).
   const media = concept.media ? `\n\n${renderMediaMarker(concept.media)}` : "";
-  return `${text}${media}\n\n${QUIZ_OFFER}`;
+  return `${text}${media}`;
+}
+
+/** Teach the current concept and immediately pose its check — no consent gate
+ * (teacher v13, owner rule). The lesson and the question are separate replies
+ * (separate chat bubbles); the session lands directly in "quizzing". */
+async function teachAndCheck(
+  deps: TutorDeps,
+  ctx: TutorCtx,
+  state: SessionState,
+): Promise<{ state: SessionState; replies: string[] }> {
+  const quizzing: SessionState = { ...state, phase: "quizzing" };
+  const lesson = await teachConcept(deps, ctx, quizzing);
+  return { state: quizzing, replies: [lesson, renderMcq(currentMcq(ctx, quizzing))] };
 }
 
 export async function startTurn(deps: TutorDeps, ctx: TutorCtx, state: SessionState): Promise<TurnResult> {
-  const reply = await teachConcept(deps, ctx, state);
-  return { state: { ...state, phase: "quiz_offer" }, replies: [reply], effects: [] };
+  const taught = await teachAndCheck(deps, ctx, state);
+  return { state: taught.state, replies: taught.replies, effects: [] };
 }
 
 const WARMUP_INTRO = "לפני שממשיכים — חימום קצר על מה שכבר עברנו:";
@@ -150,13 +162,12 @@ async function resumeAfterWarmup(
   deps: TutorDeps,
   ctx: TutorCtx,
   state: SessionState,
-): Promise<{ state: SessionState; reply: string }> {
+): Promise<{ state: SessionState; replies: string[] }> {
   const cleared: SessionState = { ...state, phase: "quiz_offer", warmupQueue: [] };
   if (cleared.conceptIndex >= ctx.unit.concepts.length) {
-    return { state: cleared, reply: EXAM_OFFER };
+    return { state: cleared, replies: [EXAM_OFFER] };
   }
-  const reply = await teachConcept(deps, ctx, cleared);
-  return { state: cleared, reply };
+  return teachAndCheck(deps, ctx, cleared);
 }
 
 async function warmupTurn(
@@ -205,7 +216,11 @@ async function warmupTurn(
     };
   }
   const resumed = await resumeAfterWarmup(deps, ctx, { ...state, warmupQueue: rest });
-  return { state: resumed.state, replies: [review, `${WARMUP_DONE}\n\n${resumed.reply}`], effects };
+  return {
+    state: resumed.state,
+    replies: [review, `${WARMUP_DONE}\n\n${resumed.replies[0]}`, ...resumed.replies.slice(1)],
+    effects,
+  };
 }
 
 /** A message in mission phase is evidence if it carries a fenced block (the
@@ -235,7 +250,7 @@ async function missionTurn(
       const adv = await advanceAfterConcept(deps, ctx, state);
       return {
         state: adv.state,
-        replies: [`${MISSION_PASS_HEAD}\n\n${verdict.feedback}`, adv.reply],
+        replies: [`${MISSION_PASS_HEAD}\n\n${verdict.feedback}`, ...adv.replies],
         effects: [{ kind: "mission_passed", conceptId: concept.id }],
       };
     }
@@ -256,7 +271,7 @@ async function missionTurn(
       const adv = await advanceAfterConcept(deps, ctx, state);
       return {
         state: adv.state,
-        replies: [`${MISSION_SKIPPED}\n\n${adv.reply}`],
+        replies: [`${MISSION_SKIPPED}\n\n${adv.replies[0]}`, ...adv.replies.slice(1)],
         effects: [
           { kind: "mission_skipped", conceptId: concept.id },
           { kind: "debt_logged", conceptId: concept.id },
@@ -288,14 +303,15 @@ async function advanceAfterConcept(
   deps: TutorDeps,
   ctx: TutorCtx,
   state: SessionState,
-): Promise<{ state: SessionState; reply: string }> {
+): Promise<{ state: SessionState; replies: string[] }> {
   const nextIndex = state.conceptIndex + 1;
   const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer", reteachCount: 0, missionAttempts: 0, lastWrongIndex: null };
   if (nextIndex >= ctx.unit.concepts.length) {
-    return { state: next, reply: EXAM_OFFER };
+    // The unit-exam offer stays consent-gated — v13 removed only the
+    // per-concept check gate.
+    return { state: next, replies: [EXAM_OFFER] };
   }
-  const reply = await teachConcept(deps, ctx, next);
-  return { state: next, reply };
+  return teachAndCheck(deps, ctx, next);
 }
 
 export async function studentTurn(
@@ -356,7 +372,7 @@ export async function studentTurn(
           };
         }
         const adv = await advanceAfterConcept(deps, ctx, state);
-        return { state: adv.state, replies: [review, adv.reply], effects };
+        return { state: adv.state, replies: [review, ...adv.replies], effects };
       }
       const correct = mcq.options[mcq.correctIndex];
       const review = `**הציון שלך: 0 מתוך 1**\n\nבחרת: "${picked}" → ❌. התשובה הנכונה: "${correct}". ${mcq.why}`;
@@ -405,7 +421,7 @@ export async function studentTurn(
       const adv = await advanceAfterConcept(deps, ctx, state);
       return {
         state: adv.state,
-        replies: [`אין בעיה — רשמתי לחזור על זה בהמשך.\n\n${adv.reply}`],
+        replies: [`אין בעיה — רשמתי לחזור על זה בהמשך.\n\n${adv.replies[0]}`, ...adv.replies.slice(1)],
         effects: [{ kind: "debt_logged", conceptId: concept.id }],
       };
     }
