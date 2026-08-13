@@ -63,7 +63,16 @@ export function ChatPanel({
           } else if (event.type === "done") {
             // The streamed text was a preview; these are the authoritative
             // replies (deterministic MCQs/score lines never streamed).
-            setMessages((m) => [...m, ...event.replies.map((content) => ({ role: "tutor", content }))]);
+            if (event.replies.length === 0 && event.phase === "noop" && body.goto) {
+              // The server refused the jump (mid-warm-up/mid-exam) — say so
+              // instead of silently doing nothing.
+              setMessages((m) => [
+                ...m,
+                { role: "tutor", content: "אי אפשר לעבור לשיעור אחר באמצע חימום או מבחן — נסיים קודם 🙂" },
+              ]);
+            } else {
+              setMessages((m) => [...m, ...event.replies.map((content) => ({ role: "tutor", content }))]);
+            }
             setPhase(event.phase);
           } else {
             setError(event.message);
