@@ -3,12 +3,20 @@ import {
   buildTutorSystem,
   buildTeachPrompt,
   buildReteachPrompt,
+  buildConfusedReteachPrompt,
   buildAnswerPrompt,
+  renderTeachingQuizSituation,
+  renderExamQuizSituation,
   QUIZ_OFFER,
   TEACHER_VERSION,
 } from "@/lib/engine/teacher";
 
 const concept = { title: "לולאת הסוכן", teachingNotes: "עובדה אחת. עובדה שתיים." };
+const mcq = {
+  stem: "מה מאפיין לולאת סוכן?",
+  options: ["היא רצה פעם אחת", "היא חוזרת עד תנאי עצירה", "היא לא קיימת"],
+  correctIndex: 1,
+};
 
 describe("teacher config", () => {
   it("system prompt carries the core rules in Hebrew", () => {
@@ -34,38 +42,76 @@ describe("teacher config", () => {
     expect(sys).toContain("תמיד באנגלית, בכל פעם"); // English terms EVERY time, never Hebrew-replaced (v9 owner rule)
   });
 
+  it("bans polite capitulation and improvised hand-back questions (v12, caught live)", () => {
+    const sys = buildTutorSystem({ courseTitle: "קורס", certPrep: false });
+    expect(sys).toContain('"אתה צודק"');      // rule 8: don't agree out of politeness
+    expect(sys).toContain("אם באמת טעית");    // ...but a real mistake is fixed immediately
+    expect(sys).toContain("אל תסיים בשאלה משלך"); // rule 7: the engine hands back, not the model
+  });
+
   it("teach prompt injects the notes verbatim and only the notes", () => {
     const p = buildTeachPrompt(concept);
     expect(p).toContain("עובדה אחת. עובדה שתיים.");
     expect(p).toContain("לולאת הסוכן");
   });
 
-  it("reteach prompt references the wrong answer and demands a different explanation", () => {
-    const p = buildReteachPrompt(concept, "מודל גדול יותר");
-    expect(p).toContain("מודל גדול יותר");
-    expect(p).toContain("אחרת");                  // explain DIFFERENTLY
+  it("reteach prompt carries the FULL question context and the mistake↔question bridge (v12)", () => {
+    const p = buildReteachPrompt(concept, mcq, 0);
+    expect(p).toContain(mcq.stem);                    // the question it is reteaching against
+    expect(p).toContain("היא רצה פעם אחת");           // what the student picked
+    expect(p).toContain("היא חוזרת עד תנאי עצירה");   // the correct option, named
+    expect(p).toContain("אפשרות 1");                  // picked index, 1-based
+    expect(p).toContain("אפשרות 2");                  // correct index, 1-based
+    expect(p).toContain("מה האפשרות שהוא בחר בעצם מתארת"); // the bridge instruction
+    expect(p).toContain("אחרת");                      // still demands a DIFFERENT explanation
   });
 
   it("reteach method ladder: each attempt switches to a different teaching method", () => {
-    const first = buildReteachPrompt(concept, "טעות", 1);
-    const second = buildReteachPrompt(concept, "טעות", 2);
-    const third = buildReteachPrompt(concept, "טעות", 3);
+    const first = buildReteachPrompt(concept, mcq, 0, 1);
+    const second = buildReteachPrompt(concept, mcq, 0, 2);
+    const third = buildReteachPrompt(concept, mcq, 0, 3);
     expect(first).toContain("זווית אחרת");
     expect(second).toContain("צעדים קטנים");       // method 2: tiny steps + example
     expect(second).toContain("דוגמה קונקרטית");
     expect(third).toContain("מה המושג הוא ומה הוא לא"); // method 3: is/isn't contrast
     expect(third).toContain("איזה חלק בדיוק לא ברור");  // + targeted question
-    expect(buildReteachPrompt(concept, "טעות", 5)).toBe(third); // ladder caps at method 3
+    expect(buildReteachPrompt(concept, mcq, 0, 5)).toBe(third); // ladder caps at method 3
   });
 
-  it("answer prompt scopes to notes", () => {
+  it("confused reteach has no wrong-option bridge but climbs the same ladder", () => {
+    const p = buildConfusedReteachPrompt(concept, 1);
+    expect(p).toContain("לא הבין");
+    expect(p).toContain("זווית אחרת");
+    expect(p).not.toContain("מה האפשרות שהוא בחר"); // no option was picked
+    const withSituation = buildConfusedReteachPrompt(concept, 2, renderTeachingQuizSituation(mcq, null));
+    expect(withSituation).toContain(mcq.stem);       // anchored to the open question
+    expect(withSituation).toContain("צעדים קטנים");
+  });
+
+  it("answer prompt scopes to notes and never ends with the model's own question", () => {
     const p = buildAnswerPrompt(concept, "מה זה כלי?");
     expect(p).toContain("מה זה כלי?");
     expect(p).toContain(concept.teachingNotes);
+    expect(p).toContain("אל תסיים בשאלה משלך");
+  });
+
+  it("answer prompt with a situation carries the open question", () => {
+    const p = buildAnswerPrompt(concept, "אבל לא שאלת על זה?", renderTeachingQuizSituation(mcq, 0));
+    expect(p).toContain(mcq.stem);
+    expect(p).toContain('התלמיד כבר ענה אפשרות 1'); // the last wrong pick is context
+  });
+
+  it("teaching situation discloses the correct answer; exam situation withholds it", () => {
+    const teaching = renderTeachingQuizSituation(mcq, null);
+    expect(teaching).toContain("התשובה הנכונה היא אפשרות 2");
+    const exam = renderExamQuizSituation(mcq);
+    expect(exam).toContain(mcq.stem);
+    expect(exam).not.toContain("התשובה הנכונה היא"); // exams are un-tippable: no disclosing phrase
+    expect(exam).toContain("בלי לרמוז");
   });
 
   it("exports the exact quiz-offer string and a version", () => {
     expect(QUIZ_OFFER).toBe("שאלות, או שנעבור לבדיקה?");
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(11);
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(12);
   });
 });

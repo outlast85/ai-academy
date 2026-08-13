@@ -1,7 +1,17 @@
 import type { TextGen, Classify } from "../ai/models";
 import type { Unit, Mcq, Mission } from "../content/schema";
 import type { Effect } from "../progress";
-import { QUIZ_OFFER, buildAnswerPrompt, buildReteachPrompt, buildTeachPrompt, buildTutorSystem, renderMediaMarker } from "./teacher";
+import {
+  QUIZ_OFFER,
+  buildAnswerPrompt,
+  buildConfusedReteachPrompt,
+  buildReteachPrompt,
+  buildTeachPrompt,
+  buildTutorSystem,
+  renderExamQuizSituation,
+  renderMediaMarker,
+  renderTeachingQuizSituation,
+} from "./teacher";
 import { examTurn } from "./examiner";
 import { routeMessage } from "./router";
 import { verifyEvidence } from "./verifier";
@@ -56,6 +66,35 @@ function currentMcq(ctx: TutorCtx, state: SessionState): Mcq {
 function renderMcq(mcq: { stem: string; options: string[] }): string {
   const options = mcq.options.map((o, i) => `${i + 1}. ${o}`).join("\n");
   return `${mcq.stem}\n\n${options}`;
+}
+
+/** The question the student still owes an answer to. Re-shown deterministically
+ * after any side conversation (question/confusion) so the model never has to
+ * improvise a hand-back — improvised ones confused a live student
+ * («מה היה הספק שלך?», teacher v12, 2026-08-13). */
+function pendingQuestion(ctx: TutorCtx, state: SessionState): string | null {
+  if (state.phase === "quizzing" && state.conceptIndex < ctx.unit.concepts.length) {
+    return renderMcq(currentMcq(ctx, state));
+  }
+  if (state.phase === "unit_exam") {
+    const mcq = ctx.exam?.[state.mcqIndex];
+    if (mcq) return renderMcq(mcq);
+  }
+  return null;
+}
+
+/** Situational context for the model during side conversations — the open
+ * question, its options, and (teaching quiz only) the student's last wrong
+ * pick. Exam situations withhold the correct answer (teacher v12). */
+function situationFor(ctx: TutorCtx, state: SessionState): string | undefined {
+  if (state.phase === "quizzing" && state.conceptIndex < ctx.unit.concepts.length) {
+    return renderTeachingQuizSituation(currentMcq(ctx, state), state.lastWrongIndex);
+  }
+  if (state.phase === "unit_exam") {
+    const mcq = ctx.exam?.[state.mcqIndex];
+    if (mcq) return renderExamQuizSituation(mcq);
+  }
+  return undefined;
 }
 
 function system(ctx: TutorCtx): string {
@@ -133,9 +172,10 @@ async function warmupTurn(
 
   if (routed.intent !== "mcq_answer" || routed.answerIndex === undefined) {
     // Not an answer: respond briefly from the warm-up concept, keep the MCQ pending.
+    // Warm-up answers are single-shot (no reteach), so no last-wrong pick exists.
     const answer = await deps.gen({
       system: system(ctx),
-      turns: [{ role: "user", content: buildAnswerPrompt(concept, message) }],
+      turns: [{ role: "user", content: buildAnswerPrompt(concept, message, renderTeachingQuizSituation(mcq, null)) }],
     });
     return { state, replies: [answer, renderMcq(mcq)], effects: [] };
   }
@@ -250,7 +290,7 @@ async function advanceAfterConcept(
   state: SessionState,
 ): Promise<{ state: SessionState; reply: string }> {
   const nextIndex = state.conceptIndex + 1;
-  const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer", reteachCount: 0, missionAttempts: 0 };
+  const next: SessionState = { ...state, conceptIndex: nextIndex, mcqIndex: 0, phase: "quiz_offer", reteachCount: 0, missionAttempts: 0, lastWrongIndex: null };
   if (nextIndex >= ctx.unit.concepts.length) {
     return { state: next, reply: EXAM_OFFER };
   }
@@ -284,7 +324,7 @@ export async function studentTurn(
           return { state, replies: [EXAM_OFFER], effects: [] };
         }
         return {
-          state: { ...state, phase: "unit_exam", mcqIndex: 0, examAnswers: [] },
+          state: { ...state, phase: "unit_exam", mcqIndex: 0, examAnswers: [], lastWrongIndex: null },
           replies: [`מתחילים את מבחן היחידה. בהצלחה!\n\n${renderMcq(first)}`],
           effects: [],
         };
@@ -310,7 +350,7 @@ export async function studentTurn(
         // work gates the advance (evidence over self-report, spec 2026-07-29).
         if (concept.mission) {
           return {
-            state: { ...state, phase: "mission", missionAttempts: 0 },
+            state: { ...state, phase: "mission", missionAttempts: 0, lastWrongIndex: null },
             replies: [review, renderMission(concept.mission)],
             effects,
           };
@@ -321,12 +361,14 @@ export async function studentTurn(
       const correct = mcq.options[mcq.correctIndex];
       const review = `**הציון שלך: 0 מתוך 1**\n\nבחרת: "${picked}" → ❌. התשובה הנכונה: "${correct}". ${mcq.why}`;
       const attempt = state.reteachCount + 1;
+      // The reteach gets the full question it is reteaching against (v12) —
+      // stem, options, pick, correct — so it can bridge mistake ↔ question.
       const reteach = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildReteachPrompt(concept, picked, attempt) }],
+        turns: [{ role: "user", content: buildReteachPrompt(concept, mcq, routed.answerIndex ?? -1, attempt) }],
       });
       return {
-        state: { ...state, reteachCount: attempt },
+        state: { ...state, reteachCount: attempt, lastWrongIndex: routed.answerIndex ?? null },
         replies: [review, reteach, renderMcq(mcq)],
         effects: [{ kind: "concept_failed", conceptId: concept.id }],
       };
@@ -336,9 +378,10 @@ export async function studentTurn(
       const target = concept ?? ctx.unit.concepts[ctx.unit.concepts.length - 1];
       const answer = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildAnswerPrompt(target, message) }],
+        turns: [{ role: "user", content: buildAnswerPrompt(target, message, situationFor(ctx, state)) }],
       });
-      return { state, replies: [answer], effects: [] };
+      const pending = pendingQuestion(ctx, state);
+      return { state, replies: pending ? [answer, pending] : [answer], effects: [] };
     }
 
     case "confused": {
@@ -346,10 +389,15 @@ export async function studentTurn(
       const attempt = state.reteachCount + 1;
       const reteach = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildReteachPrompt(target, "לא הבנתי", attempt) }],
+        turns: [{ role: "user", content: buildConfusedReteachPrompt(target, attempt, situationFor(ctx, state)) }],
       });
       const phase = state.phase === "teaching" ? "quiz_offer" : state.phase;
-      return { state: { ...state, phase, reteachCount: attempt }, replies: [reteach], effects: [] };
+      const pending = pendingQuestion(ctx, state);
+      return {
+        state: { ...state, phase, reteachCount: attempt },
+        replies: pending ? [reteach, pending] : [reteach],
+        effects: [],
+      };
     }
 
     case "whats_next": {
@@ -376,9 +424,10 @@ export async function studentTurn(
   const target = concept ?? ctx.unit.concepts[ctx.unit.concepts.length - 1];
   const answer = await deps.gen({
     system: system(ctx),
-    turns: [{ role: "user", content: buildAnswerPrompt(target, message) }],
+    turns: [{ role: "user", content: buildAnswerPrompt(target, message, situationFor(ctx, state)) }],
   });
-  return { state, replies: [answer], effects: [] };
+  const pending = pendingQuestion(ctx, state);
+  return { state, replies: pending ? [answer, pending] : [answer], effects: [] };
 }
 
 /** Single entry point for 2B routes. NOTE: studentTurn alone does NOT drive
@@ -421,7 +470,10 @@ export async function handleTurn(
       };
     }
     // Other non-answers during an exam: answer briefly, don't advance the exam.
-    return studentTurn(deps, ctx, state, message);
+    // The exam rides along so the tutor can see (and re-show) the open exam
+    // question — safe here because quiz_consent was already intercepted above,
+    // so nothing can restart the exam or wipe examAnswers (2A review finding).
+    return studentTurn(deps, { ...ctx, exam }, state, message);
   }
   return studentTurn(deps, { ...ctx, exam }, state, message);
 }

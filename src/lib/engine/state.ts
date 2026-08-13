@@ -13,12 +13,18 @@ export const sessionStateSchema = z.object({
   // Failed evidence verifications on the CURRENT concept's mission; resets on
   // advance. The 3rd failure surfaces the skip path. Same .default(0) trick.
   missionAttempts: z.number().int().min(0).default(0),
+  // The option index the student last picked WRONG on the pending teaching-quiz
+  // MCQ; null when nothing is pending or after a correct answer. Situational
+  // context (teacher v12) — lets side conversations reference what the student
+  // actually picked. .nullable().default(null) keeps old persisted states
+  // parsing cleanly.
+  lastWrongIndex: z.number().int().min(0).nullable().default(null),
 });
 
 export type SessionState = z.infer<typeof sessionStateSchema>;
 
 export function initialState(): SessionState {
-  return { phase: "teaching", conceptIndex: 0, mcqIndex: 0, examAnswers: [], warmupQueue: [], reteachCount: 0, missionAttempts: 0 };
+  return { phase: "teaching", conceptIndex: 0, mcqIndex: 0, examAnswers: [], warmupQueue: [], reteachCount: 0, missionAttempts: 0, lastWrongIndex: null };
 }
 
 export function parseState(json: unknown): SessionState {

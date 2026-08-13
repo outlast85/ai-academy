@@ -19,8 +19,22 @@
 // v11 (2026-07-22): the analogy ban is its own ALL-REPLIES rule — while it
 // lived inside the lesson-structure rule, the model treated reteach replies
 // as "not a lesson" and analogized («תחשוב על זה כמו debugging», caught live).
+// v12 (2026-08-13, owner caught live in ai-basics): the tutor's model calls
+// were CONTEXT-STARVED — reteach saw only the picked option text (never the
+// question), and answer turns saw only the student's message (never the open
+// question or what the student had answered). Result: a reteach that read as
+// answering a different question, polite capitulation («אתה צודק») when the
+// student protested, and an improvised hand-back («מה היה הספק שלך?»).
+// The fix is a context contract, not wording: the engine now passes the model
+// the full open question (stem + options + what was picked) via the situation
+// renderers below; the state machine remembers the last wrong pick
+// (state.lastWrongIndex); the engine re-shows the pending question
+// deterministically after every side conversation (tutor.ts); and two rules
+// back it up — no polite capitulation (rule 8), never end an answer with your
+// own question (rule 7 + answer prompt). Exam situations withhold the correct
+// answer: exams stay un-tippable.
 
-export const TEACHER_VERSION = 11;
+export const TEACHER_VERSION = 12;
 
 export const QUIZ_OFFER = "שאלות, או שנעבור לבדיקה?";
 
@@ -55,7 +69,8 @@ export function buildTutorSystem(opts: {
     "4. אל תלמד עובדות שלא מופיעות בחומר הלימוד שקיבלת. אם שואלים על משהו שמחוץ לחומר — אמור בכנות שזה מחוץ ליחידה הזו.",
     "5. מונחים מקצועיים של התחום — תמיד באנגלית, בכל פעם שהם מופיעים: context, bias, tools וכדומה. לעולם אל תחליף אותם בתרגום עברי. אלה המילים שהתלמיד יצטרך להגיד ולכתוב בעבודה. הוסף תרגום קצר בעברית בסוגריים כשזה עוזר להבנה. העברית שסביב נשארת פשוטה.",
     "6. כנות מעל הכול: אל תנפח, אל תמציא, אל תיתן לתלמיד לצאת עם טעות.",
-    "7. כשעונים על שאלת תלמיד — קצר וישיר. קודם התשובה, אחר כך ההסבר.",
+    "7. כשעונים על שאלת תלמיד — קצר וישיר. קודם התשובה, אחר כך ההסבר. אל תסיים בשאלה משלך — השאלה הפתוחה תוצג לתלמיד שוב אוטומטית.",
+    "8. אם התלמיד טוען שטעית או שההסבר לא קשור לשאלה — בדוק מול מה שבאמת כתבת. אם לא טעית, אל תגיד \"אתה צודק\" מתוך נימוס: הסבר בקצרה איך ההסבר שלך קשור לשאלה. אם באמת טעית — תקן מיד ובפשטות.",
     certLine,
   ]
     .filter(Boolean)
@@ -85,13 +100,74 @@ function reteachMethod(attempt: number): string {
   return "גם זה עוד לא הסתדר — החלף שוב שיטה: הסבר מה המושג הוא ומה הוא לא (מול הטעות הנפוצה), ובסוף שאל את התלמיד איזה חלק בדיוק לא ברור לו, כדי שנתמקד רק בו.";
 }
 
+function renderOptions(options: string[]): string {
+  return options.map((o, i) => `${i + 1}. ${o}`).join("\n");
+}
+
+/** Situational context for side conversations while a teaching-quiz MCQ is
+ * open. Full disclosure is safe here: the deterministic review already showed
+ * the student the correct answer after a wrong attempt, so nothing can leak. */
+export function renderTeachingQuizSituation(
+  mcq: { stem: string; options: string[]; correctIndex: number },
+  lastWrongIndex: number | null,
+): string {
+  const picked =
+    lastWrongIndex !== null && mcq.options[lastWrongIndex] !== undefined
+      ? `\nהתלמיד כבר ענה אפשרות ${lastWrongIndex + 1} ("${mcq.options[lastWrongIndex]}") — וזה היה לא נכון.`
+      : "";
+  return [
+    "ההקשר: יש כרגע שאלה פתוחה שהתלמיד עוד צריך לענות עליה נכון.",
+    `השאלה: "${mcq.stem}"`,
+    renderOptions(mcq.options),
+    `התשובה הנכונה היא אפשרות ${mcq.correctIndex + 1}.${picked}`,
+    'אם התלמיד מדבר על "השאלה" — הוא מתכוון לשאלה הפתוחה הזו.',
+  ].join("\n");
+}
+
+/** Situational context during a unit exam. The correct answer is deliberately
+ * withheld — the tutor must never tip an exam question. */
+export function renderExamQuizSituation(mcq: { stem: string; options: string[] }): string {
+  return [
+    "ההקשר: אנחנו באמצע מבחן יחידה. השאלה הפתוחה במבחן:",
+    `"${mcq.stem}"`,
+    renderOptions(mcq.options),
+    "ענה לתלמיד בלי לרמוז מהי התשובה הנכונה — זה מבחן.",
+  ].join("\n");
+}
+
+/** Reteach after a WRONG MCQ ANSWER. The model gets the full question it is
+ * reteaching against — stem, options, what was picked, what is correct. The
+ * bridge instruction is load-bearing (v12): without it the model explains the
+ * misconception with no visible link to the question, and the student
+ * experiences it as the teacher answering a different question. */
 export function buildReteachPrompt(
   concept: { title: string; teachingNotes: string },
-  wrongOptionText: string,
+  mcq: { stem: string; options: string[]; correctIndex: number },
+  pickedIndex: number,
   attempt: number = 1,
 ): string {
+  const picked = mcq.options[pickedIndex] ?? "";
   return [
-    `התלמיד ענה לא נכון על שאלה במושג "${concept.title}" — הוא בחר: "${wrongOptionText}".`,
+    `התלמיד ענה לא נכון על השאלה הבאה במושג "${concept.title}":`,
+    `השאלה: "${mcq.stem}"\n${renderOptions(mcq.options)}`,
+    `הוא בחר אפשרות ${pickedIndex + 1}: "${picked}". התשובה הנכונה היא אפשרות ${mcq.correctIndex + 1}: "${mcq.options[mcq.correctIndex]}".`,
+    "חומר הלימוד:",
+    concept.teachingNotes,
+    `פתח במשפט אחד שמקשר בין הטעות לשאלה: מה האפשרות שהוא בחר בעצם מתארת, ולמה היא לא עונה על השאלה שנשאלה. אחר כך: ${reteachMethod(attempt)} בלי אנלוגיות. אל תנזוף.`,
+  ].join("\n\n");
+}
+
+/** Reteach after "I didn't get it" — no wrong option exists, so no bridge.
+ * When a quiz question is open, pass its situation so the reteach stays
+ * anchored to what the student is stuck on. */
+export function buildConfusedReteachPrompt(
+  concept: { title: string; teachingNotes: string },
+  attempt: number = 1,
+  situation?: string,
+): string {
+  return [
+    `התלמיד אמר שהוא לא הבין את המושג "${concept.title}".`,
+    ...(situation ? [situation] : []),
     "חומר הלימוד:",
     concept.teachingNotes,
     `${reteachMethod(attempt)} בלי אנלוגיות. אל תנזוף.`,
@@ -101,11 +177,13 @@ export function buildReteachPrompt(
 export function buildAnswerPrompt(
   concept: { title: string; teachingNotes: string },
   question: string,
+  situation?: string,
 ): string {
   return [
     `התלמיד שאל: "${question}"`,
     `אתם באמצע המושג "${concept.title}". חומר הלימוד:`,
     concept.teachingNotes,
-    "ענה קצר ולעניין מתוך החומר בלבד. אם התשובה לא בחומר — אמור זאת בכנות והצע להמשיך.",
+    ...(situation ? [situation] : []),
+    "ענה קצר ולעניין מתוך החומר בלבד. אם התשובה לא בחומר — אמור זאת בכנות והצע להמשיך. אל תסיים בשאלה משלך — אם יש שאלה פתוחה, היא תוצג לתלמיד שוב אוטומטית.",
   ].join("\n\n");
 }

@@ -197,6 +197,11 @@ describe("handleTurn (phase-dispatch facade)", () => {
     expect(r.state.phase).toBe("unit_exam");
     expect(r.done).toBeUndefined();
     expect(r.replies[0]).toBe("תשובה קצרה"); // answered briefly instead
+    expect(r.replies[1]).toContain("שאלת מבחן 1?"); // open exam question re-shown (v12)
+    const call = d.gen.mock.calls[0][0];
+    expect(call.turns.at(-1).content).toContain("שאלת מבחן 1?"); // the model sees the open question
+    expect(call.turns.at(-1).content).toContain("בלי לרמוז");    // ...but must not tip the answer
+    expect(call.turns.at(-1).content).not.toContain("התשובה הנכונה היא"); // correct answer withheld
   });
 
   it("outside unit_exam it delegates to studentTurn, passing the exam through ctx", async () => {
@@ -217,6 +222,42 @@ describe("handleTurn (phase-dispatch facade)", () => {
     expect(r.state.examAnswers).toEqual([1]); // NOT reset
     expect(r.state.phase).toBe("unit_exam");
     expect(d.gen).not.toHaveBeenCalled();
+  });
+});
+
+describe("v12: situational context + deterministic hand-back (owner bug, caught live 2026-08-13)", () => {
+  it("a side question during quizzing gets the open question as context and re-shows it", async () => {
+    const d = deps("תשובה עניינית");
+    const state = { ...initialState(), phase: "quizzing" as const, lastWrongIndex: 0 };
+    const r = await studentTurn(d, ctx, state, "אבל לא שאלת על זה?");
+    const call = d.gen.mock.calls[0][0];
+    expect(call.turns.at(-1).content).toContain("שאלה על ראשון?"); // the model sees the open question
+    expect(call.turns.at(-1).content).toContain("התלמיד כבר ענה אפשרות 1"); // ...and the wrong pick
+    expect(r.replies[0]).toBe("תשובה עניינית");
+    expect(r.replies[1]).toContain("שאלה על ראשון?"); // engine hands back — model never improvises
+    expect(r.state).toEqual(state);
+  });
+
+  it("a wrong answer remembers the pick and the reteach sees the full question; a correct answer clears it", async () => {
+    const d = deps("הסבר מגשר");
+    const state = { ...initialState(), phase: "quizzing" as const };
+    const wrong = await studentTurn(d, ctx, state, "1");
+    expect(wrong.state.lastWrongIndex).toBe(0);
+    const reteachCall = d.gen.mock.calls[0][0];
+    expect(reteachCall.turns.at(-1).content).toContain("שאלה על ראשון?");      // the question itself
+    expect(reteachCall.turns.at(-1).content).toContain("מה האפשרות שהוא בחר"); // bridge instruction
+    const right = await studentTurn(deps(), ctx, wrong.state, "2");
+    expect(right.state.lastWrongIndex).toBeNull();
+  });
+
+  it("confusion during quizzing is anchored to the open question and re-shows it", async () => {
+    const d = { gen: vi.fn().mockResolvedValue("הסבר מחדש"), classify: vi.fn().mockResolvedValue("confused") };
+    const state = { ...initialState(), phase: "quizzing" as const };
+    const r = await studentTurn(d, ctx, state, "לא הבנתי כלום");
+    const call = d.gen.mock.calls[0][0];
+    expect(call.turns.at(-1).content).toContain("שאלה על ראשון?");
+    expect(r.replies[0]).toBe("הסבר מחדש");
+    expect(r.replies[1]).toContain("שאלה על ראשון?");
   });
 });
 
