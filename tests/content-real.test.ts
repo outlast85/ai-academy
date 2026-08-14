@@ -38,8 +38,11 @@ describe("real course files", () => {
       "ai-in-your-life-capstone",
       "colab-basics",
       "deterministic-vs-generated",
+      "exam-strategy-and-drills", // claude-architect-prep (built 2026-08-14, coming_soon until vids)
       "first-run-and-verify",
       "handling-bad-output",
+      "headless-and-cicd", // claude-architect-prep
+      "mcp-in-practice", // claude-architect-prep
       "reliability-capstone",
       "retry-with-feedback",
       "script-capstone",
