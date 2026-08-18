@@ -3,6 +3,7 @@ import type { Unit, Mcq, Mission } from "../content/schema";
 import type { Effect } from "../progress";
 import {
   buildAnswerPrompt,
+  buildClarifyQuestionPrompt,
   buildConfusedReteachPrompt,
   buildReteachPrompt,
   buildTeachPrompt,
@@ -84,7 +85,8 @@ function pendingQuestion(ctx: TutorCtx, state: SessionState): string | null {
 
 /** Situational context for the model during side conversations — the open
  * question, its options, and (teaching quiz only) the student's last wrong
- * pick. Exam situations withhold the correct answer (teacher v12). */
+ * pick. Exam situations withhold the correct answer (v12); teaching-quiz
+ * situations withhold it too until the first wrong attempt (v14). */
 function situationFor(ctx: TutorCtx, state: SessionState): string | undefined {
   if (state.phase === "quizzing" && state.conceptIndex < ctx.unit.concepts.length) {
     return renderTeachingQuizSituation(currentMcq(ctx, state), state.lastWrongIndex);
@@ -469,9 +471,20 @@ export async function studentTurn(
     case "confused": {
       const target = concept ?? ctx.unit.concepts[ctx.unit.concepts.length - 1];
       const attempt = state.reteachCount + 1;
+      // v14: an open teaching-quiz question the student never attempted —
+      // "I don't get it" points at the QUESTION, not the concept: rephrase
+      // the stem (no answer-tipping) instead of re-lecturing. After a wrong
+      // attempt the concept reteach ladder still applies — the review already
+      // revealed the answer, so the gap is understanding, not parsing.
+      // (reteachCount doubles as the clarify counter: a student who needed
+      // clarifications and then still missed IS deeper in the ladder.)
+      const clarifyStem = state.phase === "quizzing" && concept && state.lastWrongIndex === null;
+      const prompt = clarifyStem
+        ? buildClarifyQuestionPrompt(concept, currentMcq(ctx, state), attempt)
+        : buildConfusedReteachPrompt(target, attempt, situationFor(ctx, state));
       const reteach = await deps.gen({
         system: system(ctx),
-        turns: [{ role: "user", content: buildConfusedReteachPrompt(target, attempt, situationFor(ctx, state)) }],
+        turns: [{ role: "user", content: prompt }],
       });
       const phase = state.phase === "teaching" ? "quiz_offer" : state.phase;
       const pending = pendingQuestion(ctx, state);

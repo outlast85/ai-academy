@@ -39,8 +39,20 @@
 // immediately as its own message. Safe because v12 made side conversations
 // non-destructive: a student who asks instead of answering gets the answer and
 // then the question back, deterministically. The unit-exam offer stays gated.
+// v14 (2026-08-18, owner caught live in build-ai-agents/agency-spectrum):
+// three fixes from one transcript. (1) ANSWER LEAK: the teaching-quiz
+// situation always disclosed the correct answer — safe only AFTER a wrong
+// attempt (the review reveals it); before any attempt the model tipped an
+// unanswered question («זה נתב — דרגת נתב»). Disclosure is now gated on
+// lastWrongIndex. (2) CLARIFY-THE-QUESTION: «למה אתה מתכוון?» / «השאלה לא
+// ברורה» while a question is open and unattempted got concept re-lectures;
+// there was no "rephrase the stem" move. buildClarifyQuestionPrompt is that
+// move; tutor.ts routes pre-attempt confusion there. (3) GENDER: the model
+// mixed «בואי» with «תסתכל» in one reply — rule 9 pins uniform masculine
+// address, matching the engine's own deterministic strings («בוא נחזור»,
+// «מוכן למבחן»).
 
-export const TEACHER_VERSION = 13;
+export const TEACHER_VERSION = 14;
 
 /** Media marker the chat UI renders as an inline framed diagram. Deterministic
  * and engine-appended (like QUIZ_OFFER) — the model never emits it, so it stays
@@ -75,6 +87,7 @@ export function buildTutorSystem(opts: {
     "6. כנות מעל הכול: אל תנפח, אל תמציא, אל תיתן לתלמיד לצאת עם טעות.",
     "7. כשעונים על שאלת תלמיד — קצר וישיר. קודם התשובה, אחר כך ההסבר. אל תסיים בשאלה משלך — השאלה הפתוחה תוצג לתלמיד שוב אוטומטית.",
     "8. אם התלמיד טוען שטעית או שההסבר לא קשור לשאלה — בדוק מול מה שבאמת כתבת. אם לא טעית, אל תגיד \"אתה צודק\" מתוך נימוס: הסבר בקצרה איך ההסבר שלך קשור לשאלה. אם באמת טעית — תקן מיד ובפשטות.",
+    "9. פנה לתלמיד תמיד בלשון זכר יחיד ובאופן אחיד: «בוא», «שים לב», «תסתכל». לעולם אל תערבב צורות פנייה («בואי» לצד «תסתכל»).",
     certLine,
   ]
     .filter(Boolean)
@@ -109,23 +122,50 @@ function renderOptions(options: string[]): string {
 }
 
 /** Situational context for side conversations while a teaching-quiz MCQ is
- * open. Full disclosure is safe here: the deterministic review already showed
- * the student the correct answer after a wrong attempt, so nothing can leak. */
+ * open. Disclosure is gated on the attempt (v14): AFTER a wrong attempt the
+ * deterministic review already showed the student the correct answer, so full
+ * disclosure leaks nothing. BEFORE any attempt nothing was ever revealed —
+ * handing the model the answer let it tip an unanswered question (caught
+ * live: a clarification request ended with «זה נתב — דרגת נתב»). */
 export function renderTeachingQuizSituation(
   mcq: { stem: string; options: string[]; correctIndex: number },
   lastWrongIndex: number | null,
 ): string {
-  const picked =
-    lastWrongIndex !== null && mcq.options[lastWrongIndex] !== undefined
-      ? `\nהתלמיד כבר ענה אפשרות ${lastWrongIndex + 1} ("${mcq.options[lastWrongIndex]}") — וזה היה לא נכון.`
-      : "";
+  const attempted = lastWrongIndex !== null && mcq.options[lastWrongIndex] !== undefined;
+  const disclosure = attempted
+    ? `התשובה הנכונה היא אפשרות ${mcq.correctIndex + 1}.\nהתלמיד כבר ענה אפשרות ${lastWrongIndex + 1} ("${mcq.options[lastWrongIndex]}") — וזה היה לא נכון.`
+    : "התלמיד עוד לא ניסה לענות. אל תגלה ואל תרמוז מהי התשובה הנכונה — עזור לו להבין, והוא יענה בעצמו.";
   return [
     "ההקשר: יש כרגע שאלה פתוחה שהתלמיד עוד צריך לענות עליה נכון.",
     `השאלה: "${mcq.stem}"`,
     renderOptions(mcq.options),
-    `התשובה הנכונה היא אפשרות ${mcq.correctIndex + 1}.${picked}`,
+    disclosure,
     'אם התלמיד מדבר על "השאלה" — הוא מתכוון לשאלה הפתוחה הזו.',
   ].join("\n");
+}
+
+/** v14: the student says the OPEN QUESTION itself is unclear, before any
+ * attempt. Rephrase what the question asks — plainly and concretely — without
+ * re-teaching the concept and without tipping the answer. Born from a live
+ * session where «למה אתה מתכוון?» got two concept re-lectures and then the
+ * answer itself. */
+export function buildClarifyQuestionPrompt(
+  concept: { title: string; teachingNotes: string },
+  mcq: { stem: string; options: string[] },
+  attempt: number = 1,
+): string {
+  const method =
+    attempt <= 1
+      ? "הסבר במילים פשוטות מה השאלה שואלת ואיזה סוג תשובה מחפשים. אם השאלה מתארת מצב — ספר אותו מחדש כתרחיש קונקרטי ופשוט מחיי היום־יום. עד 60 מילים."
+      : "פרק את השאלה לחלקים: מה המצב שמתואר בה, מה בדיוק שואלים עליו, ובמה האפשרויות שונות זו מזו — בלי לרמוז איזו נכונה. משפטים קצרים.";
+  return [
+    `התלמיד אומר שהשאלה לא ברורה לו. השאלה הפתוחה במושג "${concept.title}":`,
+    `"${mcq.stem}"\n${renderOptions(mcq.options)}`,
+    "אל תלמד את המושג מחדש, אל תענה על השאלה ואל תרמוז מהי התשובה הנכונה.",
+    method,
+    "חומר הלימוד (רק אם צריך עובדות ממנו):",
+    concept.teachingNotes,
+  ].join("\n\n");
 }
 
 /** Situational context during a unit exam. The correct answer is deliberately
