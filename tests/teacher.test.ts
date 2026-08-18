@@ -4,6 +4,7 @@ import {
   buildTeachPrompt,
   buildReteachPrompt,
   buildConfusedReteachPrompt,
+  buildClarifyQuestionPrompt,
   buildAnswerPrompt,
   renderTeachingQuizSituation,
   renderExamQuizSituation,
@@ -100,16 +101,42 @@ describe("teacher config", () => {
     expect(p).toContain('התלמיד כבר ענה אפשרות 1'); // the last wrong pick is context
   });
 
-  it("teaching situation discloses the correct answer; exam situation withholds it", () => {
-    const teaching = renderTeachingQuizSituation(mcq, null);
-    expect(teaching).toContain("התשובה הנכונה היא אפשרות 2");
+  it("teaching situation withholds the answer until a wrong attempt reveals it (v14, caught live)", () => {
+    const beforeAttempt = renderTeachingQuizSituation(mcq, null);
+    expect(beforeAttempt).toContain(mcq.stem);
+    expect(beforeAttempt).not.toContain("התשובה הנכונה היא"); // nothing was revealed yet — do not arm the model to tip
+    expect(beforeAttempt).toContain("אל תגלה ואל תרמוז");
+    const afterWrong = renderTeachingQuizSituation(mcq, 0);
+    expect(afterWrong).toContain("התשובה הנכונה היא אפשרות 2"); // the review already showed it — full context is safe
+    expect(afterWrong).toContain('התלמיד כבר ענה אפשרות 1');
+  });
+
+  it("exam situation always withholds the answer", () => {
     const exam = renderExamQuizSituation(mcq);
     expect(exam).toContain(mcq.stem);
     expect(exam).not.toContain("התשובה הנכונה היא"); // exams are un-tippable: no disclosing phrase
     expect(exam).toContain("בלי לרמוז");
   });
 
-  it("exports a version — v13 dropped the post-lesson consent gate (no more QUIZ_OFFER)", () => {
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(13);
+  it("clarify-question prompt rephrases the stem without teaching or tipping (v14)", () => {
+    const first = buildClarifyQuestionPrompt(concept, mcq, 1);
+    expect(first).toContain(mcq.stem);                 // anchored to the open question
+    expect(first).toContain("תרחיש קונקרטי");          // method 1: retell as a concrete scene
+    expect(first).toContain("אל תלמד את המושג מחדש");  // not a reteach
+    expect(first).toContain("אל תרמוז מהי התשובה");    // not a tip
+    expect(first).not.toContain("התשובה הנכונה היא");  // the answer is nowhere in the prompt
+    const second = buildClarifyQuestionPrompt(concept, mcq, 2);
+    expect(second).toContain("פרק את השאלה לחלקים");   // method 2: decompose what's being asked
+    expect(second).toContain("בלי לרמוז איזו נכונה");
+  });
+
+  it("pins uniform masculine address — no בואי/תסתכל mixing (v14, caught live)", () => {
+    const sys = buildTutorSystem({ courseTitle: "קורס", certPrep: false });
+    expect(sys).toContain("לשון זכר יחיד");
+    expect(sys).toContain("אל תערבב צורות פנייה");
+  });
+
+  it("exports a version — v14 gated disclosure + clarify-question + uniform address", () => {
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(14);
   });
 });

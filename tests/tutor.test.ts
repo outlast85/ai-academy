@@ -263,6 +263,55 @@ describe("v12: situational context + deterministic hand-back (owner bug, caught 
   });
 });
 
+describe("v14: unattempted open question — clarify, don't tip (owner transcript, 2026-08-18)", () => {
+  it("confusion BEFORE any attempt clarifies the stem — no reteach, no answer anywhere in the prompt", async () => {
+    // The live failure: «למה אתה מתכוון?» on an open, never-attempted question
+    // got a concept re-lecture, and the second one ended by naming the answer.
+    const d = { gen: vi.fn().mockResolvedValue("ניסוח מחדש של השאלה"), classify: vi.fn().mockResolvedValue("confused") };
+    const state = { ...initialState(), phase: "quizzing" as const };
+    const r = await studentTurn(d, ctx, state, "למה אתה מתכוון? השאלה לא ברורה");
+    const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
+    expect(prompt).toContain("שהשאלה לא ברורה לו");       // the clarify move...
+    expect(prompt).toContain("שאלה על ראשון?");            // ...anchored to the open question
+    expect(prompt).not.toContain("לא הבין את המושג");      // NOT the concept-reteach move
+    expect(prompt).not.toContain("התשובה הנכונה היא");     // the disclosing phrase is nowhere in the prompt
+    expect(r.replies[0]).toBe("ניסוח מחדש של השאלה");
+    expect(r.replies[1]).toContain("שאלה על ראשון?");      // engine hands the question back
+    expect(r.state.reteachCount).toBe(1);                  // clarify climbs the shared help ladder
+  });
+
+  it("confusion AFTER a wrong attempt still walks the concept reteach ladder with full context", async () => {
+    const d = { gen: vi.fn().mockResolvedValue("הסבר מחדש"), classify: vi.fn().mockResolvedValue("confused") };
+    const state = { ...initialState(), phase: "quizzing" as const, lastWrongIndex: 0, reteachCount: 1 };
+    const r = await studentTurn(d, ctx, state, "עדיין לא הבנתי");
+    const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
+    expect(prompt).toContain("לא הבין את המושג");           // concept reteach, not stem clarify
+    expect(prompt).toContain("התשובה הנכונה היא אפשרות 2"); // review already revealed it — full context is safe
+    expect(prompt).toContain("צעדים קטנים");                // ladder rung 2
+    expect(r.replies[1]).toContain("שאלה על ראשון?");
+  });
+
+  it("a side question BEFORE any attempt gets a situation with no answer and a no-tipping instruction", async () => {
+    const d = deps("תשובה עניינית");
+    const state = { ...initialState(), phase: "quizzing" as const }; // classify → "question"
+    await studentTurn(d, ctx, state, "מה זה בכלל מסלול?");
+    const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
+    expect(prompt).toContain("שאלה על ראשון?");
+    expect(prompt).not.toContain("התשובה הנכונה היא");
+    expect(prompt).toContain("אל תגלה ואל תרמוז");
+  });
+
+  it("warm-up side questions also withhold the answer (single-shot questions must stay cold)", async () => {
+    const d = deps("תשובה קצרה");
+    const state = { ...initialState(), phase: "recap" as const, warmupQueue: ["c1"] };
+    const r = await handleTurn(d, ctx, [], state, "רגע, מה שואלים כאן?");
+    const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
+    expect(prompt).toContain("שאלה על ראשון?");
+    expect(prompt).not.toContain("התשובה הנכונה היא");
+    expect(r.replies[1]).toContain("שאלה על ראשון?"); // warm-up MCQ re-shown
+  });
+});
+
 describe("student navigation (owner feature 2026-08-13)", () => {
   it("restart words re-teach the current concept with fresh counters, no effects", async () => {
     const d = deps("שיעור טרי");
