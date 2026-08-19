@@ -4,6 +4,14 @@ import { buildExam } from "@/lib/engine/examiner";
 import { initialState } from "@/lib/engine/state";
 import type { Mcq, Unit } from "@/lib/content/schema";
 
+// v15 (testing model v2, owner 2026-08-19 —
+// docs/superpowers/specs/2026-08-19-unit-testing-model.md): a lesson has NO
+// check after it. The lesson is followed by the deterministic continue-hint
+// (or by its mission), and the student paces the course. Testing lives at unit
+// boundaries only. CONTINUE_HINT is module-private in tutor.ts — pinned here
+// verbatim because it is product copy.
+const CONTINUE_HINT = 'כשתהיה מוכן להמשיך — כתוב "נמשיך" 🙂';
+
 const unit = {
   id: "u1",
   title: "יחידה",
@@ -36,19 +44,21 @@ function deps(genText = "טקסט לימוד מהמודל") {
 }
 
 describe("startTurn", () => {
-  it("teaches concept 0 and immediately poses its check — no consent gate (v13)", async () => {
+  it("teaches concept 0 and follows it with the continue-hint — no check exists (v15)", async () => {
     const d = deps();
     const r = await startTurn(d, ctx, initialState());
     expect(r.replies).toHaveLength(2);
     expect(r.replies[0]).toBe("טקסט לימוד מהמודל"); // the lesson, nothing appended
-    expect(r.replies[1]).toContain("שאלה על ראשון?"); // the check, as its own bubble
-    expect(r.state.phase).toBe("quizzing");
+    expect(r.replies[1]).toBe(CONTINUE_HINT); // the pacing hint, as its own bubble
+    expect(r.replies.join("\n")).not.toContain("שאלה על ראשון?"); // no per-concept MCQ anywhere
+    expect(r.state.phase).toBe("quiz_offer"); // "awaiting continue"
+    expect(r.effects).toEqual([]);
     const genCall = d.gen.mock.calls[0][0];
     expect(genCall.system).toContain("מושג אחד");
     expect(genCall.turns.at(-1).content).toContain("עובדות על מושג ראשון.");
   });
 
-  it("appends a diagram marker between lesson and quiz offer when the concept has media", async () => {
+  it("appends a diagram marker to the lesson bubble when the concept has media", async () => {
     const d = deps("שיעור מהמודל");
     const withMedia = {
       ...unit,
@@ -62,9 +72,9 @@ describe("startTurn", () => {
     } as unknown as typeof unit;
     const r = await startTurn(d, { ...ctx, unit: withMedia }, initialState());
     expect(r.replies[0]).toContain("[[diagram:/diagrams/x.svg|ציור]]");
-    // marker ends the lesson bubble; the check follows as its own reply (v13)
+    // marker ends the lesson bubble; the continue-hint follows as its own reply
     expect(r.replies[0].endsWith("[[diagram:/diagrams/x.svg|ציור]]")).toBe(true);
-    expect(r.replies[1]).toContain("שאלה על ראשון?");
+    expect(r.replies[1]).toBe(CONTINUE_HINT);
   });
 
   it("appends a video marker when the concept's media is a lesson video", async () => {
@@ -82,7 +92,7 @@ describe("startTurn", () => {
     const r = await startTurn(d, { ...ctx, unit: withVideo }, initialState());
     expect(r.replies[0]).toContain("[[video:/videos/lessons/x.mp4|סרטון שיעור]]");
     expect(r.replies[0].endsWith("[[video:/videos/lessons/x.mp4|סרטון שיעור]]")).toBe(true);
-    expect(r.replies[1]).toContain("שאלה על ראשון?");
+    expect(r.replies[1]).toBe(CONTINUE_HINT);
   });
 
   it("adds no diagram marker when the concept has no media", async () => {
@@ -92,53 +102,39 @@ describe("startTurn", () => {
   });
 });
 
-describe("quiz flow", () => {
-  it("consent → deterministic MCQ, no model call", async () => {
-    const d = deps();
+describe("student-paced advance (v15 — «נמשיך» is the whole loop)", () => {
+  it("«נמשיך» after a lesson passes the concept and teaches the next one — no debt, no skip line", async () => {
+    const d = deps("שיעור על שני");
+    const state = { ...initialState(), phase: "quiz_offer" as const };
+    const r = await studentTurn(d, ctx, state, "נמשיך");
+    expect(r.effects).toEqual([{ kind: "concept_passed", conceptId: "c1" }]);
+    expect(r.replies).toEqual(["שיעור על שני", CONTINUE_HINT]);
+    expect(r.replies[0]).not.toContain("רשמתי לחזור"); // advancing is NOT a skip anymore
+    expect(r.state.conceptIndex).toBe(1);
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(d.classify).not.toHaveBeenCalled(); // deterministic NEXT_WORD shortcut
+  });
+
+  it("a consent word after a lesson means continue too — there is nothing left to consent to", async () => {
+    const d = deps("שיעור על שני");
     const state = { ...initialState(), phase: "quiz_offer" as const };
     const r = await studentTurn(d, ctx, state, "מוכן");
-    expect(d.gen).not.toHaveBeenCalled();
-    expect(r.state.phase).toBe("quizzing");
-    expect(r.replies[0]).toContain("שאלה על ראשון?");
-    expect(r.replies[0]).toContain("2. נכון");
-  });
-
-  it("correct answer → score-first review, pass effect, next concept taught", async () => {
-    const d = deps();
-    const state = { ...initialState(), phase: "quizzing" as const };
-    const r = await studentTurn(d, ctx, state, "2");
-    expect(r.replies[0].startsWith("**הציון שלך: 1 מתוך 1**")).toBe(true);
-    expect(r.replies[0]).toContain("✅");
-    expect(r.effects).toContainEqual({ kind: "concept_passed", conceptId: "c1" });
-    expect(r.effects).toContainEqual({ kind: "debt_cleared", conceptId: "c1" });
-    expect(r.replies[1]).toBe("טקסט לימוד מהמודל"); // next concept taught...
-    expect(r.replies[2]).toContain("שאלה על שני?");  // ...with its check, immediately (v13)
+    expect(r.effects).toEqual([{ kind: "concept_passed", conceptId: "c1" }]);
+    expect(r.replies).toEqual(["שיעור על שני", CONTINUE_HINT]);
     expect(r.state.conceptIndex).toBe(1);
-    expect(r.state.phase).toBe("quizzing");
+    expect(d.classify).not.toHaveBeenCalled();
   });
 
-  it("wrong answer → 0/1 review with correct answer, reteach, same question re-asked", async () => {
-    const d = deps("הסבר אחר לגמרי");
-    const state = { ...initialState(), phase: "quizzing" as const };
-    const r = await studentTurn(d, ctx, state, "1");
-    expect(r.replies[0].startsWith("**הציון שלך: 0 מתוך 1**")).toBe(true);
-    expect(r.replies[0]).toContain("❌");
-    expect(r.replies[0]).toContain('"נכון"'); // the correct option shown
-    expect(r.effects).toContainEqual({ kind: "concept_failed", conceptId: "c1" });
-    expect(r.replies[1]).toBe("הסבר אחר לגמרי");
-    expect(r.replies[2]).toContain("שאלה על ראשון?"); // re-asked
-    expect(r.state.phase).toBe("quizzing");
-    const reteach = d.gen.mock.calls[0][0];
-    expect(reteach.turns.at(-1).content).toContain('"רע"'); // wrong option referenced
-  });
-
-  it("finishing the last concept offers the unit exam", async () => {
+  it("continuing past the last concept offers the unit test", async () => {
     const d = deps();
-    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 1 };
-    const r = await studentTurn(d, ctx, state, "1"); // correct for c2
-    expect(r.replies[1]).toContain("מבחן היחידה");
+    const state = { ...initialState(), phase: "quiz_offer" as const, conceptIndex: 1 };
+    const r = await studentTurn(d, ctx, state, "נמשיך");
+    expect(r.replies).toHaveLength(1);
+    expect(r.replies[0]).toContain("מבחן היחידה");
+    expect(r.effects).toEqual([{ kind: "concept_passed", conceptId: "c2" }]);
     expect(r.state.conceptIndex).toBe(2);
     expect(r.state.phase).toBe("quiz_offer");
+    expect(d.gen).not.toHaveBeenCalled(); // nothing left to teach
   });
 
   it("consent at exam-offer position hands off to the exam with the first question", async () => {
@@ -162,6 +158,16 @@ describe("quiz flow", () => {
     expect(r.state.phase).toBe("quiz_offer");
     expect(r.replies[0]).toContain("מבחן היחידה");
     expect(d.gen).not.toHaveBeenCalled();
+  });
+
+  it("a bare number during a lesson is just text — nothing grades, nothing advances", async () => {
+    const d = deps("תשובה עניינית");
+    const state = { ...initialState(), phase: "quiz_offer" as const };
+    const r = await studentTurn(d, ctx, state, "2"); // would have been "the correct answer" pre-v15
+    expect(d.classify).toHaveBeenCalled(); // the number was NOT intercepted as an MCQ answer
+    expect(r.effects).toEqual([]);
+    expect(r.state).toEqual(state);
+    expect(r.replies).toEqual(["תשובה עניינית", CONTINUE_HINT]);
   });
 });
 
@@ -225,80 +231,66 @@ describe("handleTurn (phase-dispatch facade)", () => {
     expect(r.state.phase).toBe("unit_exam");
     expect(d.gen).not.toHaveBeenCalled();
   });
+
+  it("a session persisted mid-«quizzing» (pre-v15) lands on the continue flow, not on a dead check", async () => {
+    const d = deps("שיעור על שני");
+    const legacy = { ...initialState(), phase: "quizzing" as const };
+    const r = await handleTurn(d, ctx, exam, legacy, "נמשיך");
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.state.conceptIndex).toBe(1);
+    expect(r.replies).toEqual(["שיעור על שני", CONTINUE_HINT]);
+    expect(r.effects).toEqual([{ kind: "concept_passed", conceptId: "c1" }]);
+  });
+
+  it("a number in a legacy «quizzing» session grades nothing — the check it belonged to is gone", async () => {
+    const d = deps("תשובה עניינית");
+    const legacy = { ...initialState(), phase: "quizzing" as const };
+    const r = await handleTurn(d, ctx, exam, legacy, "2");
+    expect(r.effects).toEqual([]);
+    expect(r.state.conceptIndex).toBe(0);
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.replies).toEqual(["תשובה עניינית", CONTINUE_HINT]);
+  });
 });
 
-describe("v12: situational context + deterministic hand-back (owner bug, caught live 2026-08-13)", () => {
-  it("a side question during quizzing gets the open question as context and re-shows it", async () => {
+describe("side conversations during a lesson (v15: no open question to hand back)", () => {
+  it("a question is answered from the notes and the continue-hint keeps the student oriented", async () => {
     const d = deps("תשובה עניינית");
-    const state = { ...initialState(), phase: "quizzing" as const, lastWrongIndex: 0 };
-    const r = await studentTurn(d, ctx, state, "אבל לא שאלת על זה?");
-    const call = d.gen.mock.calls[0][0];
-    expect(call.turns.at(-1).content).toContain("שאלה על ראשון?"); // the model sees the open question
-    expect(call.turns.at(-1).content).toContain("התלמיד כבר ענה אפשרות 1"); // ...and the wrong pick
-    expect(r.replies[0]).toBe("תשובה עניינית");
-    expect(r.replies[1]).toContain("שאלה על ראשון?"); // engine hands back — model never improvises
+    const state = { ...initialState(), phase: "quiz_offer" as const };
+    const r = await studentTurn(d, ctx, state, "אבל לא הבנתי משהו קטן");
+    const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
+    expect(prompt).toContain("עובדות על מושג ראשון."); // scoped to the concept's notes
+    expect(prompt).not.toContain("יש כרגע שאלה פתוחה"); // no open question exists during a lesson
+    expect(r.replies).toEqual(["תשובה עניינית", CONTINUE_HINT]);
     expect(r.state).toEqual(state);
   });
 
-  it("a wrong answer remembers the pick and the reteach sees the full question; a correct answer clears it", async () => {
-    const d = deps("הסבר מגשר");
-    const state = { ...initialState(), phase: "quizzing" as const };
-    const wrong = await studentTurn(d, ctx, state, "1");
-    expect(wrong.state.lastWrongIndex).toBe(0);
-    const reteachCall = d.gen.mock.calls[0][0];
-    expect(reteachCall.turns.at(-1).content).toContain("שאלה על ראשון?");      // the question itself
-    expect(reteachCall.turns.at(-1).content).toContain("מה האפשרות שהוא בחר"); // bridge instruction
-    const right = await studentTurn(deps(), ctx, wrong.state, "2");
-    expect(right.state.lastWrongIndex).toBeNull();
-  });
-
-  it("confusion during quizzing is anchored to the open question and re-shows it", async () => {
+  it("confusion re-teaches and re-shows the continue-hint, climbing the ladder", async () => {
     const d = { gen: vi.fn().mockResolvedValue("הסבר מחדש"), classify: vi.fn().mockResolvedValue("confused") };
-    const state = { ...initialState(), phase: "quizzing" as const };
+    const state = { ...initialState(), phase: "quiz_offer" as const };
     const r = await studentTurn(d, ctx, state, "לא הבנתי כלום");
-    const call = d.gen.mock.calls[0][0];
-    expect(call.turns.at(-1).content).toContain("שאלה על ראשון?");
-    expect(r.replies[0]).toBe("הסבר מחדש");
-    expect(r.replies[1]).toContain("שאלה על ראשון?");
+    const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
+    expect(prompt).toContain("לא הבין את המושג");
+    expect(prompt).toContain("זווית אחרת"); // ladder rung 1
+    expect(r.replies).toEqual(["הסבר מחדש", CONTINUE_HINT]);
+    expect(r.state.reteachCount).toBe(1);
+    expect(r.state.phase).toBe("quiz_offer");
   });
 });
 
-describe("v14: unattempted open question — clarify, don't tip (owner transcript, 2026-08-18)", () => {
-  it("confusion BEFORE any attempt clarifies the stem — no reteach, no answer anywhere in the prompt", async () => {
-    // The live failure: «למה אתה מתכוון?» on an open, never-attempted question
-    // got a concept re-lecture, and the second one ended by naming the answer.
-    const d = { gen: vi.fn().mockResolvedValue("ניסוח מחדש של השאלה"), classify: vi.fn().mockResolvedValue("confused") };
-    const state = { ...initialState(), phase: "quizzing" as const };
-    const r = await studentTurn(d, ctx, state, "למה אתה מתכוון? השאלה לא ברורה");
-    const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
-    expect(prompt).toContain("שהשאלה לא ברורה לו");       // the clarify move...
-    expect(prompt).toContain("שאלה על ראשון?");            // ...anchored to the open question
-    expect(prompt).not.toContain("לא הבין את המושג");      // NOT the concept-reteach move
-    expect(prompt).not.toContain("התשובה הנכונה היא");     // the disclosing phrase is nowhere in the prompt
-    expect(r.replies[0]).toBe("ניסוח מחדש של השאלה");
-    expect(r.replies[1]).toContain("שאלה על ראשון?");      // engine hands the question back
-    expect(r.state.reteachCount).toBe(1);                  // clarify climbs the shared help ladder
-  });
-
-  it("confusion AFTER a wrong attempt still walks the concept reteach ladder with full context", async () => {
+describe("v12 regression: exams stay un-tippable and the engine hands the question back", () => {
+  it("confusion mid-exam is anchored to the exam question and never reveals the answer", async () => {
+    const exam: Mcq[] = [{ stem: "שאלת מבחן 1?", options: ["נכון", "רע"], correctIndex: 0, why: "w" }];
     const d = { gen: vi.fn().mockResolvedValue("הסבר מחדש"), classify: vi.fn().mockResolvedValue("confused") };
-    const state = { ...initialState(), phase: "quizzing" as const, lastWrongIndex: 0, reteachCount: 1 };
-    const r = await studentTurn(d, ctx, state, "עדיין לא הבנתי");
+    const state = { ...initialState(), phase: "unit_exam" as const, conceptIndex: 2 };
+    const r = await handleTurn(d, ctx, exam, state, "לא הבנתי את השאלה");
     const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
-    expect(prompt).toContain("לא הבין את המושג");           // concept reteach, not stem clarify
-    expect(prompt).toContain("התשובה הנכונה היא אפשרות 2"); // review already revealed it — full context is safe
-    expect(prompt).toContain("צעדים קטנים");                // ladder rung 2
-    expect(r.replies[1]).toContain("שאלה על ראשון?");
-  });
-
-  it("a side question BEFORE any attempt gets a situation with no answer and a no-tipping instruction", async () => {
-    const d = deps("תשובה עניינית");
-    const state = { ...initialState(), phase: "quizzing" as const }; // classify → "question"
-    await studentTurn(d, ctx, state, "מה זה בכלל מסלול?");
-    const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
-    expect(prompt).toContain("שאלה על ראשון?");
+    expect(prompt).toContain("שאלת מבחן 1?");
+    expect(prompt).toContain("בלי לרמוז");
     expect(prompt).not.toContain("התשובה הנכונה היא");
-    expect(prompt).toContain("אל תגלה ואל תרמוז");
+    expect(r.replies[0]).toBe("הסבר מחדש");
+    expect(r.replies[1]).toContain("שאלת מבחן 1?"); // engine hands the exam question back
+    expect(r.state.examAnswers).toEqual([]);
   });
 
   it("warm-up side questions also withhold the answer (single-shot questions must stay cold)", async () => {
@@ -308,18 +300,19 @@ describe("v14: unattempted open question — clarify, don't tip (owner transcrip
     const prompt = d.gen.mock.calls[0][0].turns.at(-1).content;
     expect(prompt).toContain("שאלה על ראשון?");
     expect(prompt).not.toContain("התשובה הנכונה היא");
+    expect(prompt).toContain("אל תגלה ואל תרמוז");
     expect(r.replies[1]).toContain("שאלה על ראשון?"); // warm-up MCQ re-shown
   });
 });
 
 describe("student navigation (owner feature 2026-08-13)", () => {
-  it("restart words re-teach the current concept with fresh counters, no effects", async () => {
+  it("restart words re-teach the current lesson with fresh counters, no effects", async () => {
     const d = deps("שיעור טרי");
-    const state = { ...initialState(), phase: "quizzing" as const, reteachCount: 2, lastWrongIndex: 0 };
+    const state = { ...initialState(), phase: "quiz_offer" as const, reteachCount: 2, lastWrongIndex: 0 };
     const r = await studentTurn(d, ctx, state, "מהתחלה");
-    expect(r.replies[0]).toBe("שיעור טרי");
-    expect(r.replies[1]).toContain("שאלה על ראשון?");
-    expect(r.state.phase).toBe("quizzing");
+    expect(r.replies).toEqual(["שיעור טרי", CONTINUE_HINT]);
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.state.conceptIndex).toBe(0); // same concept, from the top
     expect(r.state.reteachCount).toBe(0);
     expect(r.state.lastWrongIndex).toBeNull();
     expect(r.effects).toEqual([]);
@@ -338,79 +331,54 @@ describe("student navigation (owner feature 2026-08-13)", () => {
 
   it("gotoConcept jumps back, announces the review, and records the frontier", async () => {
     const d = deps("שיעור רענון");
-    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 1 };
+    const state = { ...initialState(), phase: "quiz_offer" as const, conceptIndex: 1 };
     const r = await gotoConcept(d, ctx, state, 0);
-    expect(r.replies[0]).toContain("מושג ראשון");    // the announce line
-    expect(r.replies[1]).toBe("שיעור רענון");        // the lesson
-    expect(r.replies[2]).toContain("שאלה על ראשון?"); // its check
+    expect(r.replies[0]).toContain("מושג ראשון"); // the announce line
+    expect(r.replies[1]).toBe("שיעור רענון");     // the lesson
+    expect(r.replies[2]).toBe(CONTINUE_HINT);      // ...and the pacing hint
     expect(r.state.conceptIndex).toBe(0);
     expect(r.state.reviewReturnIndex).toBe(1);
-    expect(r.state.phase).toBe("quizzing");
+    expect(r.state.phase).toBe("quiz_offer");
     expect(r.effects).toEqual([]);
   });
 
-  it("a correct review answer returns to the frontier — mission NOT re-gated", async () => {
-    const withMission = {
-      ...unit,
-      concepts: [
-        { ...unit.concepts[0], mission: { tool: "כלי", task: "משימה", evidencePrompt: "הדבק" } },
-        unit.concepts[1],
-      ],
-    } as unknown as typeof unit;
+  it("continuing out of a review returns to the frontier — no progress is re-recorded", async () => {
     const d = deps("שיעור חזית");
-    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 0, reviewReturnIndex: 1 };
-    const r = await studentTurn(d, { ...ctx, unit: withMission }, state, "2"); // correct for c1
-    expect(r.replies[0]).toContain("1 מתוך 1");
+    const state = { ...initialState(), phase: "quiz_offer" as const, conceptIndex: 0, reviewReturnIndex: 1 };
+    const r = await studentTurn(d, ctx, state, "כן");
     expect(r.replies[0]).toContain("ממשיכים מאיפה שהיינו"); // review-return note
-    expect(r.replies[1]).toBe("שיעור חזית");                // frontier re-taught
-    expect(r.replies[2]).toContain("שאלה על שני?");
-    expect(r.state.phase).toBe("quizzing");                  // NOT "mission"
+    expect(r.replies[0]).toContain("שיעור חזית");           // frontier re-taught
+    expect(r.replies[1]).toBe(CONTINUE_HINT);
     expect(r.state.conceptIndex).toBe(1);
     expect(r.state.reviewReturnIndex).toBeNull();
-    expect(r.effects).toContainEqual({ kind: "debt_cleared", conceptId: "c1" });
-  });
-
-  it("a review past the last concept returns to the exam offer", async () => {
-    const d = deps();
-    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 1, reviewReturnIndex: 2 };
-    const r = await studentTurn(d, ctx, state, "1"); // correct for c2
-    expect(r.replies[0]).toContain("ממשיכים מאיפה שהיינו");
-    expect(r.replies[1]).toContain("מבחן היחידה");
     expect(r.state.phase).toBe("quiz_offer");
-    expect(r.state.reviewReturnIndex).toBeNull();
+    expect(r.effects).toEqual([]); // the reviewed concept was already passed
   });
 
-  it("skipping a review returns to the frontier WITHOUT logging debt", async () => {
+  it("«נמשיך» during a review returns to the frontier WITHOUT logging debt", async () => {
     const d = deps("שיעור חזית");
-    const state = { ...initialState(), phase: "quizzing" as const, conceptIndex: 0, reviewReturnIndex: 1 };
+    const state = { ...initialState(), phase: "quiz_offer" as const, conceptIndex: 0, reviewReturnIndex: 1 };
     const r = await studentTurn(d, ctx, state, "נמשיך");
     expect(r.replies[0]).toContain("חוזרים לאיפה שהיינו");
+    expect(r.replies[0]).toContain("שיעור חזית");
     expect(r.state.conceptIndex).toBe(1);
     expect(r.state.reviewReturnIndex).toBeNull();
-    expect(r.effects).toEqual([]); // no debt — the concept was already passed
+    expect(r.effects).toEqual([]);
+  });
+
+  it("a review whose frontier sits past the last concept returns to the exam offer", async () => {
+    const d = deps();
+    const state = { ...initialState(), phase: "quiz_offer" as const, conceptIndex: 1, reviewReturnIndex: 2 };
+    const r = await studentTurn(d, ctx, state, "נמשיך");
+    expect(r.replies[0]).toContain("חוזרים לאיפה שהיינו");
+    expect(r.replies[0]).toContain("מבחן היחידה");
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.state.conceptIndex).toBe(2);
+    expect(r.state.reviewReturnIndex).toBeNull();
   });
 });
 
 describe("other intents", () => {
-  it("whats_next logs debt and moves on without a fight", async () => {
-    const d = deps();
-    const state = { ...initialState(), phase: "quiz_offer" as const };
-    const r = await studentTurn(d, ctx, state, "מה הלאה?");
-    expect(r.effects).toContainEqual({ kind: "debt_logged", conceptId: "c1" });
-    expect(r.replies[0]).toContain("רשמתי לחזור על זה");
-    expect(r.state.conceptIndex).toBe(1);
-  });
-
-  it("questions are answered from notes without state change", async () => {
-    const d = deps("תשובה מהחומר");
-    const state = { ...initialState(), phase: "quiz_offer" as const };
-    const r = await studentTurn(d, ctx, state, "אבל למה בעצם?");
-    expect(r.replies[0]).toBe("תשובה מהחומר");
-    expect(r.state).toEqual(state);
-    const call = d.gen.mock.calls[0][0];
-    expect(call.turns.at(-1).content).toContain("אבל למה בעצם?");
-  });
-
   it("offtopic gets a gentle deterministic redirect", async () => {
     const d = { gen: vi.fn(), classify: vi.fn().mockResolvedValue("offtopic") };
     const state = { ...initialState(), phase: "quiz_offer" as const };
@@ -419,36 +387,38 @@ describe("other intents", () => {
     expect(r.replies[0]).toContain("מושג ראשון");
     expect(d.gen).not.toHaveBeenCalled();
   });
+
+  it("an unclassifiable message falls back to answering about the current material", async () => {
+    const d = deps("תשובה מהחומר");
+    const state = { ...initialState(), phase: "quiz_offer" as const };
+    const r = await studentTurn(d, ctx, state, "אבל למה בעצם?");
+    expect(r.replies[0]).toBe("תשובה מהחומר");
+    expect(r.state).toEqual(state);
+    const call = d.gen.mock.calls[0][0];
+    expect(call.turns.at(-1).content).toContain("אבל למה בעצם?");
+  });
 });
 
 describe("reteach method ladder wiring", () => {
-  it("repeated wrong answers escalate the teaching method and track the count", async () => {
-    const d = deps("הסבר חוזר");
-    const quizzing = { ...initialState(), phase: "quizzing" as const };
-    const r1 = await studentTurn(d, ctx, quizzing, "1"); // wrong (correct is 2)
+  it("repeated confusion escalates the teaching method and tracks the count", async () => {
+    const d = { gen: vi.fn().mockResolvedValue("הסבר חוזר"), classify: vi.fn().mockResolvedValue("confused") };
+    const s0 = { ...initialState(), phase: "quiz_offer" as const };
+    const r1 = await studentTurn(d, ctx, s0, "לא הבנתי");
     expect(r1.state.reteachCount).toBe(1);
     expect(d.gen.mock.calls[0][0].turns.at(-1).content).toContain("זווית אחרת");
-    const r2 = await studentTurn(d, ctx, r1.state, "1"); // wrong again
+    const r2 = await studentTurn(d, ctx, r1.state, "עדיין לא הבנתי");
     expect(r2.state.reteachCount).toBe(2);
     expect(d.gen.mock.calls[1][0].turns.at(-1).content).toContain("צעדים קטנים");
-    const r3 = await studentTurn(d, ctx, r2.state, "1"); // still wrong
+    const r3 = await studentTurn(d, ctx, r2.state, "ממש לא הבנתי");
     expect(r3.state.reteachCount).toBe(3);
     expect(d.gen.mock.calls[2][0].turns.at(-1).content).toContain("מה המושג הוא ומה הוא לא");
   });
 
-  it("passing the concept resets the ladder for the next concept", async () => {
+  it("advancing to the next concept resets the ladder", async () => {
     const d = deps();
-    const struggling = { ...initialState(), phase: "quizzing" as const, reteachCount: 2 };
-    const r = await studentTurn(d, ctx, struggling, "2"); // correct
+    const struggling = { ...initialState(), phase: "quiz_offer" as const, reteachCount: 2 };
+    const r = await studentTurn(d, ctx, struggling, "נמשיך");
     expect(r.state.reteachCount).toBe(0);
     expect(r.state.conceptIndex).toBe(1);
-  });
-
-  it("confusion also climbs the ladder", async () => {
-    const d = { gen: vi.fn().mockResolvedValue("הסבר"), classify: vi.fn().mockResolvedValue("confused") };
-    const s = { ...initialState(), phase: "quiz_offer" as const, reteachCount: 1 };
-    const r = await studentTurn(d, ctx, s, "אני לא מבין כלום");
-    expect(r.state.reteachCount).toBe(2);
-    expect(d.gen.mock.calls[0][0].turns.at(-1).content).toContain("צעדים קטנים");
   });
 });

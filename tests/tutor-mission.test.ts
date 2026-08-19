@@ -1,8 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
-import { handleTurn, type TutorCtx } from "@/lib/engine/tutor";
+import { gotoConcept, handleTurn, startTurn, type TutorCtx } from "@/lib/engine/tutor";
 import { buildExam } from "@/lib/engine/examiner";
 import { initialState, parseState, type SessionState } from "@/lib/engine/state";
 import type { Unit } from "@/lib/content/schema";
+
+// v15 (testing model v2, owner 2026-08-19): the per-concept check is gone, so a
+// mission fires RIGHT AFTER its lesson — it is the concept's only gate. Passing
+// it is the concept's pass moment (mission_passed + concept_passed).
+const CONTINUE_HINT = 'כשתהיה מוכן להמשיך — כתוב "נמשיך" 🙂';
 
 const mission = {
   tool: "כלי צ'אט",
@@ -44,10 +49,6 @@ function deps(genText = "טקסט מהמודל", classifyLabel = "question") {
   };
 }
 
-function quizzing(): SessionState {
-  return { ...initialState(), phase: "quizzing" };
-}
-
 function missionState(attempts = 0): SessionState {
   return { ...initialState(), phase: "mission", missionAttempts: attempts };
 }
@@ -55,46 +56,66 @@ function missionState(attempts = 0): SessionState {
 const EVIDENCE = "```\nבקשה: כתוב משפט\nתשובה 1: א\nתשובה 2: ב\n```";
 
 describe("mission entry", () => {
-  it("a correct MCQ on a mission concept presents the mission instead of advancing", async () => {
-    const d = deps();
-    const r = await handleTurn(d, ctx, exam, quizzing(), "2");
+  it("the mission fires right after the lesson — no check in between (v15)", async () => {
+    const d = deps("שיעור על ראשון");
+    const r = await startTurn(d, ctx, initialState());
     expect(r.state.phase).toBe("mission");
     expect(r.state.conceptIndex).toBe(0);
     expect(r.state.missionAttempts).toBe(0);
-    expect(r.replies[0]).toContain("הציון שלך: 1 מתוך 1");
-    expect(r.replies[1]).toContain("משימה");
+    expect(r.replies).toHaveLength(2);
+    expect(r.replies[0]).toBe("שיעור על ראשון"); // the lesson
+    expect(r.replies[1]).toContain("משימה");     // ...then the brief, as its own bubble
     expect(r.replies[1]).toContain(mission.task);
     expect(r.replies[1]).toContain(mission.evidencePrompt);
-    expect(r.effects).toEqual([
-      { kind: "concept_passed", conceptId: "c1" },
-      { kind: "debt_cleared", conceptId: "c1" },
-    ]);
-    // The brief is engine-rendered: no extra model call beyond nothing (grading is deterministic).
-    expect(d.gen).not.toHaveBeenCalled();
+    expect(r.replies[1]).not.toBe(CONTINUE_HINT); // the mission replaces the continue-hint
+    expect(r.effects).toEqual([]);
+    expect(d.gen).toHaveBeenCalledTimes(1); // only the lesson — the brief is engine-rendered
   });
 
-  it("a correct MCQ on a concept WITHOUT a mission advances as before", async () => {
-    const d = deps();
-    const state: SessionState = { ...quizzing(), conceptIndex: 1 };
-    const r = await handleTurn(d, ctx, exam, state, "1");
+  it("continuing INTO a mission concept teaches it and fires the mission", async () => {
+    const missionOnSecond = {
+      ...unit,
+      concepts: [{ ...unit.concepts[0], mission: undefined }, { ...unit.concepts[1], mission }],
+    } as unknown as Unit;
+    const d = deps("שיעור על שני");
+    const state: SessionState = { ...initialState(), phase: "quiz_offer" };
+    const r = await handleTurn(d, { ...ctx, unit: missionOnSecond }, exam, state, "נמשיך");
+    expect(r.state.phase).toBe("mission");
+    expect(r.state.conceptIndex).toBe(1);
+    expect(r.replies[0]).toBe("שיעור על שני");
+    expect(r.replies[1]).toContain(mission.task);
+    expect(r.effects).toEqual([{ kind: "concept_passed", conceptId: "c1" }]);
+  });
+
+  it("a concept WITHOUT a mission just gets the continue-hint", async () => {
+    const d = deps("שיעור על שני");
+    const state: SessionState = { ...initialState(), phase: "quiz_offer", conceptIndex: 1 };
+    const r = await handleTurn(d, ctx, exam, { ...state, conceptIndex: 0 }, "נמשיך");
     expect(r.state.phase).toBe("quiz_offer");
-    expect(r.state.conceptIndex).toBe(2);
+    expect(r.state.conceptIndex).toBe(1);
+    expect(r.replies).toEqual(["שיעור על שני", CONTINUE_HINT]);
   });
 });
 
 describe("mission evidence", () => {
-  it("fenced evidence + PASS verdict advances with mission_passed", async () => {
+  it("fenced evidence + PASS verdict passes the mission AND the concept", async () => {
     const d = deps();
     d.gen
       .mockResolvedValueOnce("PASS\nשתי התשובות שונות — מצוין.") // verifier
       .mockResolvedValueOnce("שיעור על המושג הבא"); // next teach
     const r = await handleTurn(d, ctx, exam, missionState(), EVIDENCE);
-    expect(r.state.phase).toBe("quizzing"); // next concept's check is already posed (v13)
+    expect(r.state.phase).toBe("quiz_offer"); // next lesson delivered, awaiting «נמשיך»
     expect(r.state.conceptIndex).toBe(1);
     expect(r.state.missionAttempts).toBe(0);
     expect(r.replies[0]).toContain("המשימה הושלמה");
     expect(r.replies[0]).toContain("שתי התשובות שונות");
-    expect(r.effects).toEqual([{ kind: "mission_passed", conceptId: "c1" }]);
+    expect(r.replies[1]).toBe("שיעור על המושג הבא");
+    expect(r.replies[2]).toBe(CONTINUE_HINT);
+    // v15: lesson + mission complete = the concept's pass moment.
+    expect(r.effects).toEqual([
+      { kind: "mission_passed", conceptId: "c1" },
+      { kind: "concept_passed", conceptId: "c1" },
+    ]);
     // Verifier ran fresh-context: its own system, not the tutor's.
     expect(d.gen.mock.calls[0][0].system).toContain("בודק משימות");
     expect(d.classify).not.toHaveBeenCalled();
@@ -125,7 +146,10 @@ describe("mission evidence", () => {
     const verifierGen = vi.fn().mockResolvedValue("PASS\nמאושר");
     d.gen.mockResolvedValueOnce("שיעור הבא");
     const r = await handleTurn({ ...d, verifierGen }, ctx, exam, missionState(), EVIDENCE);
-    expect(r.effects).toEqual([{ kind: "mission_passed", conceptId: "c1" }]);
+    expect(r.effects).toEqual([
+      { kind: "mission_passed", conceptId: "c1" },
+      { kind: "concept_passed", conceptId: "c1" },
+    ]);
     expect(verifierGen).toHaveBeenCalledTimes(1);
     expect(verifierGen.mock.calls[0][0].system).toContain("בודק משימות");
     // The streaming gen carried only the student-facing next lesson.
@@ -152,9 +176,12 @@ describe("mission non-evidence turns", () => {
   it("«נמשיך» skips: mission_skipped + debt, advances to the next concept", async () => {
     const d = deps("שיעור על המושג הבא");
     const r = await handleTurn(d, ctx, exam, missionState(1), "נמשיך");
-    expect(r.state.phase).toBe("quizzing"); // next concept's check is already posed (v13)
+    expect(r.state.phase).toBe("quiz_offer");
     expect(r.state.conceptIndex).toBe(1);
     expect(r.replies[0]).toContain("רשמתי לחזור על המושג הזה");
+    expect(r.replies[0]).toContain("שיעור על המושג הבא");
+    expect(r.replies[1]).toBe(CONTINUE_HINT);
+    // A skipped mission is the ONLY way «נמשיך» still logs debt in v15.
     expect(r.effects).toEqual([
       { kind: "mission_skipped", conceptId: "c1" },
       { kind: "debt_logged", conceptId: "c1" },
@@ -196,6 +223,36 @@ describe("mission non-evidence turns", () => {
   });
 });
 
+describe("missions during a review (student navigation)", () => {
+  it("reviewing a passed mission concept re-teaches it WITHOUT re-gating the mission", async () => {
+    const d = deps("שיעור רענון");
+    // Frontier sits on c2; the student jumps back to c1, whose mission is done.
+    const state: SessionState = { ...initialState(), phase: "quiz_offer", conceptIndex: 1 };
+    const r = await gotoConcept(d, ctx, state, 0);
+    expect(r.replies).toHaveLength(3);
+    expect(r.replies[0]).toContain("מושג עם משימה"); // the review banner
+    expect(r.replies[1]).toBe("שיעור רענון");        // the lesson
+    expect(r.replies[2]).toBe(CONTINUE_HINT);         // ...and the continue-hint, NOT the brief
+    expect(r.replies.join("\n")).not.toContain(mission.task);
+    expect(r.state.phase).toBe("quiz_offer"); // NOT "mission"
+    expect(r.state.reviewReturnIndex).toBe(1);
+    expect(r.effects).toEqual([]);
+  });
+
+  it("«נמשיך» out of that review returns to the frontier with no effects — no phantom skip debt", async () => {
+    const d = deps("שיעור חזית");
+    const reviewing: SessionState = { ...initialState(), phase: "quiz_offer", conceptIndex: 0, reviewReturnIndex: 1 };
+    const r = await handleTurn(d, ctx, exam, reviewing, "נמשיך");
+    expect(r.replies[0]).toContain("חוזרים לאיפה שהיינו"); // REVIEW_SKIPPED
+    expect(r.replies[0]).toContain("שיעור חזית");           // the frontier concept, re-taught
+    expect(r.replies[1]).toBe(CONTINUE_HINT);
+    expect(r.state.conceptIndex).toBe(1);
+    expect(r.state.reviewReturnIndex).toBeNull();
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.effects).toEqual([]); // the mission was already earned at the frontier
+  });
+});
+
 describe("mission edge cases", () => {
   it("passing the LAST concept's mission lands on the exam offer", async () => {
     const missionOnLast = {
@@ -208,6 +265,10 @@ describe("mission edge cases", () => {
     const r = await handleTurn(d, lastCtx, buildExam(missionOnLast), state, EVIDENCE);
     expect(r.state.conceptIndex).toBe(2);
     expect(r.replies[1]).toContain("מבחן היחידה");
+    expect(r.effects).toEqual([
+      { kind: "mission_passed", conceptId: "c2" },
+      { kind: "concept_passed", conceptId: "c2" },
+    ]);
   });
 
   it("mission phase without a mission on the concept recovers as a normal turn", async () => {
@@ -215,7 +276,7 @@ describe("mission edge cases", () => {
     const state: SessionState = { ...missionState(), conceptIndex: 1 }; // c2 has no mission
     const r = await handleTurn(d, ctx, exam, state, "שאלה כלשהי");
     expect(r.state.phase).toBe("quiz_offer");
-    expect(r.replies).toHaveLength(1);
+    expect(r.replies).toEqual(["תשובה", CONTINUE_HINT]);
   });
 
   it("old persisted states without missionAttempts parse with the default", () => {

@@ -29,6 +29,10 @@ const unit = {
 const ctx: TutorCtx = { courseTitle: "קורס", courseSlug: "course", certPrep: false, unit };
 const exam = buildExam(unit);
 
+// v15: warm-ups are unchanged (they still ask mcqs[0] and grade deterministically),
+// but resuming afterwards lands on a lesson + the continue-hint, not a check.
+const CONTINUE_HINT = 'כשתהיה מוכן להמשיך — כתוב "נמשיך" 🙂';
+
 function deps(genText = "טקסט מהמודל") {
   return { gen: vi.fn().mockResolvedValue(genText), classify: vi.fn().mockResolvedValue("question") };
 }
@@ -96,15 +100,15 @@ describe("warm-up turns via handleTurn", () => {
     ]);
   });
 
-  it("last warm-up answered → resume: teach current concept + its check, queue empty", async () => {
+  it("last warm-up answered → resume: teach current concept + the continue-hint, queue empty", async () => {
     const d = deps("שיעור על מושג שני");
     const lastOne: SessionState = { ...midUnit, phase: "recap", warmupQueue: ["c1"] };
     const r = await handleTurn(d, ctx, exam, lastOne, "2");
     expect(r.replies[0]).toContain("1 מתוך 1");
     expect(r.replies[1]).toContain("החימום הושלם");
     expect(r.replies[1]).toContain("שיעור על מושג שני");
-    expect(r.replies[2]).toBeDefined(); // the concept's check follows immediately (v13)
-    expect(r.state.phase).toBe("quizzing");
+    expect(r.replies[2]).toBe(CONTINUE_HINT); // v15: the lesson has no check after it
+    expect(r.state.phase).toBe("quiz_offer");
     expect(r.state.warmupQueue).toEqual([]);
     expect(r.state.conceptIndex).toBe(1); // position preserved
   });
@@ -131,7 +135,11 @@ describe("warm-up turns via handleTurn", () => {
     const d = deps();
     const weird: SessionState = { ...midUnit, phase: "recap", warmupQueue: [] };
     const r = await handleTurn(d, ctx, exam, weird, "מוכן");
-    expect(r.state.phase).toBe("quizzing"); // consent → current concept's MCQ
-    expect(r.replies[0]).toContain("שאלה על שני?");
+    // v15: consent after a lesson = continue → the last concept passes and the
+    // unit test is offered.
+    expect(r.state.phase).toBe("quiz_offer");
+    expect(r.state.conceptIndex).toBe(2);
+    expect(r.replies[0]).toContain("מבחן היחידה");
+    expect(r.effects).toEqual([{ kind: "concept_passed", conceptId: "c2" }]);
   });
 });

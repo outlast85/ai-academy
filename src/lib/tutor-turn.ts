@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { Course, Unit } from "./content/schema";
-import { buildExam } from "./engine/examiner";
+import { buildCourseExam, buildExam, COURSE_FINAL_UNIT_ID } from "./engine/examiner";
 import { buildRecap, gapDays, needsRecap } from "./engine/recap";
 import { parseState } from "./engine/state";
 import {
   beginRecap,
+  FINAL_OFFER,
   gotoConcept,
   handleTurn,
   startTurn,
@@ -59,8 +60,19 @@ export async function runTutorTurn(opts: {
   const { deps, db, user, course, body, now, cap } = opts;
 
   const resolved = await resolveCurrentUnit(db, user.id, course);
-  if (resolved.kind === "course_done") return { kind: "course_done" };
-  const unit = resolved.unit;
+
+  // v15: all units passed → the course FINAL runs before course_done, once.
+  // The final's result row lives under the "__course__" sentinel unitId (no
+  // migration needed); its presence marks the final as taken.
+  let finalMode = false;
+  if (resolved.kind === "course_done") {
+    const finalRows = await db.unitExamResult.findMany({
+      where: { userId: user.id, courseSlug: course.slug, unitId: COURSE_FINAL_UNIT_ID, passed: true },
+    });
+    if (finalRows.length > 0) return { kind: "course_done" };
+    finalMode = true;
+  }
+  const unit = finalMode ? course.units[course.units.length - 1] : (resolved as { unit: Unit }).unit;
 
   if (await isCapped(db, user.id, now, cap)) return { kind: "capped", message: CAP_MESSAGE };
 
@@ -71,8 +83,10 @@ export async function runTutorTurn(opts: {
     courseSlug: course.slug,
     certPrep: course.shelf === "cert",
     unit,
+    ...(finalMode ? { final: buildCourseExam(course.units) } : {}),
   };
-  const exam = buildExam(unit);
+  // v15: retakes rotate the question draw — the state carries the count.
+  const exam = buildExam(unit, state.examDraw);
 
   if (body.goto) {
     // Server-authoritative navigation gate: only concepts strictly BEHIND the
@@ -99,6 +113,16 @@ export async function runTutorTurn(opts: {
   }
 
   if (body.start) {
+    // v15: all units passed, final pending — offer it deterministically.
+    if (finalMode && state.phase !== "course_exam") {
+      return {
+        kind: "turn",
+        sessionId: session.id,
+        unit,
+        userMessage: null,
+        result: { state, replies: [FINAL_OFFER], effects: [] },
+      };
+    }
     const history = await hasMessages(db, session.id);
     if (!history) {
       const result = await startTurn(deps, ctx, state);

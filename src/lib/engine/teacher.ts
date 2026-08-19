@@ -52,7 +52,15 @@
 // address, matching the engine's own deterministic strings («בוא נחזור»,
 // «מוכן למבחן»).
 
-export const TEACHER_VERSION = 14;
+// v15 (2026-08-19, owner — testing model v2, spec
+// docs/superpowers/specs/2026-08-19-unit-testing-model.md): per-concept checks
+// are GONE. A lesson ends with a continue-hint (or its mission); testing moved
+// to unit boundaries — one question per concept, 60% bar, misses retaught with
+// no retest, below-bar retakes with a rotated draw — plus a course FINAL
+// (score + reteach, no gate). The clarify-question prompt (v14) stays exported
+// for warm-ups; the tutor's quizzing path that used it no longer exists.
+
+export const TEACHER_VERSION = 15;
 
 /** Media marker the chat UI renders as an inline framed diagram. Deterministic
  * and engine-appended (like QUIZ_OFFER) — the model never emits it, so it stays

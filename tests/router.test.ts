@@ -18,6 +18,13 @@ describe("routeMessage deterministic shortcuts", () => {
     expect(r).toEqual({ intent: "mcq_answer", answerIndex: 2 });
   });
 
+  it("maps answers during the course final too (v15) — numbers and letters", async () => {
+    const state = { ...initialState(), phase: "course_exam" as const };
+    expect(await routeMessage({ classify: never }, state, "3", 4)).toEqual({ intent: "mcq_answer", answerIndex: 2 });
+    expect(await routeMessage({ classify: never }, state, "ב", 4)).toEqual({ intent: "mcq_answer", answerIndex: 1 });
+    expect(never).not.toHaveBeenCalled();
+  });
+
   it("rejects out-of-range numbers (falls through to model)", async () => {
     const classify = vi.fn().mockResolvedValue("question");
     const state = { ...initialState(), phase: "quizzing" as const };

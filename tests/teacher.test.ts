@@ -136,7 +136,7 @@ describe("teacher config", () => {
     expect(sys).toContain("אל תערבב צורות פנייה");
   });
 
-  it("exports a version — v14 gated disclosure + clarify-question + uniform address", () => {
-    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(14);
+  it("exports a version — v15 testing model v2: no per-concept check, unit tests + course final", () => {
+    expect(TEACHER_VERSION).toBeGreaterThanOrEqual(15);
   });
 });

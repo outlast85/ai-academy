@@ -1,7 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { runTutorTurn, turnBodySchema } from "@/lib/tutor-turn";
+import { COURSE_FINAL_UNIT_ID } from "@/lib/engine/examiner";
+import { FINAL_OFFER } from "@/lib/engine/tutor";
 import { initialState, type SessionState } from "@/lib/engine/state";
 import type { Course } from "@/lib/content/schema";
+
+// v15: a lesson is followed by the continue-hint — there is no per-concept check.
+const CONTINUE_HINT = 'כשתהיה מוכן להמשיך — כתוב "נמשיך" 🙂';
 
 const course = {
   slug: "course",
@@ -38,6 +43,9 @@ type FakeDbOpts = {
   hasHistory?: boolean;
   state?: SessionState;
   examPassed?: boolean;
+  // v15: the course final's result row lives under the "__course__" sentinel —
+  // its presence is what marks the course truly done.
+  finalTaken?: boolean;
 };
 
 function fakeDb(opts: FakeDbOpts = {}) {
@@ -59,7 +67,10 @@ function fakeDb(opts: FakeDbOpts = {}) {
     conceptProgress: { findMany: vi.fn().mockResolvedValue([]) },
     debtItem: { findMany: vi.fn().mockResolvedValue([]) },
     unitExamResult: {
-      findMany: vi.fn().mockResolvedValue(opts.examPassed ? [{ passed: true }] : []),
+      findMany: vi.fn(async ({ where }: { where: { unitId: string } }) => {
+        const taken = where.unitId === COURSE_FINAL_UNIT_ID ? opts.finalTaken : opts.examPassed;
+        return taken ? [{ passed: true }] : [];
+      }),
     },
   };
 }
@@ -79,8 +90,8 @@ describe("turnBodySchema", () => {
 });
 
 describe("runTutorTurn", () => {
-  it("course fully passed → course_done, nothing else touched", async () => {
-    const db = fakeDb({ examPassed: true });
+  it("every unit passed AND the final taken → course_done, nothing else touched", async () => {
+    const db = fakeDb({ examPassed: true, finalTaken: true });
     const d = deps();
     const r = await runTutorTurn({ deps: d, db, user, course, body: { slug: "course", message: "היי" }, now, cap: 200 });
     expect(r).toEqual({ kind: "course_done" });
@@ -105,8 +116,8 @@ describe("runTutorTurn", () => {
     if (r.kind !== "turn") return;
     expect(r.userMessage).toBeNull();
     expect(r.result.replies[0]).toContain("שיעור ראשון");
-    expect(r.result.replies[1]).toBeDefined(); // the concept's check follows immediately (v13)
-    expect(r.result.state.phase).toBe("quizzing");
+    expect(r.result.replies[1]).toBe(CONTINUE_HINT); // v15: the student paces, no check
+    expect(r.result.state.phase).toBe("quiz_offer");
     expect(d.gen.mock.calls[0][0].system).toContain("מושג אחד");
   });
 
@@ -147,6 +158,45 @@ describe("runTutorTurn", () => {
     const d = deps("שיעור");
     const r = await runTutorTurn({ deps: d, db, user, course, body: { slug: "course", message: "היי" }, now, cap: 200 });
     expect(r.kind).toBe("turn");
+  });
+});
+
+describe("runTutorTurn — the course final (v15)", () => {
+  it("all units passed but no final row → start offers the final deterministically", async () => {
+    const db = fakeDb({ examPassed: true, hasHistory: true });
+    const d = deps();
+    const r = await runTutorTurn({ deps: d, db, user, course, body: { slug: "course", start: true }, now, cap: 200 });
+    expect(r.kind).toBe("turn");
+    if (r.kind !== "turn") return;
+    expect(r.result.replies).toEqual([FINAL_OFFER]);
+    expect(r.userMessage).toBeNull();
+    expect(r.result.effects).toEqual([]);
+    expect(d.gen).not.toHaveBeenCalled();
+    expect(d.classify).not.toHaveBeenCalled();
+  });
+
+  it("consent in final mode starts the cross-course exam with its first question", async () => {
+    const db = fakeDb({ examPassed: true, hasHistory: true });
+    const d = deps();
+    const r = await runTutorTurn({ deps: d, db, user, course, body: { slug: "course", message: "כן" }, now, cap: 200 });
+    expect(r.kind).toBe("turn");
+    if (r.kind !== "turn") return;
+    expect(r.result.state.phase).toBe("course_exam");
+    expect(r.result.state.examAnswers).toEqual([]);
+    expect(r.result.replies[0]).toContain("המבחן המסכם של הקורס");
+    expect(r.result.replies[0]).toContain("שאלה?");
+    expect(d.gen).not.toHaveBeenCalled(); // deterministic
+  });
+
+  it("anything else in final mode is answered and the final is re-offered", async () => {
+    const db = fakeDb({ examPassed: true, hasHistory: true });
+    const d = deps("תשובה קצרה");
+    const r = await runTutorTurn({ deps: d, db, user, course, body: { slug: "course", message: "רגע, מה זה מבחן מסכם?" }, now, cap: 200 });
+    expect(r.kind).toBe("turn");
+    if (r.kind !== "turn") return;
+    expect(r.result.replies[0]).toBe("תשובה קצרה");
+    expect(r.result.replies.at(-1)).toBe(FINAL_OFFER);
+    expect(r.result.state.phase).not.toBe("course_exam");
   });
 });
 
