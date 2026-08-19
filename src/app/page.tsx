@@ -18,7 +18,7 @@ export default function LandingPage() {
           </h1>
           <div className="mx-auto mt-2 h-1 w-40 rounded-full bg-chalk-yellow/85" />
           <p className="mx-auto mt-5 max-w-xl font-light text-chalk-dim">
-            לא סרטונים. מורה AI שמלמד מושג אחד בכל פעם, בודק שהבנתם, וחוזר על מה ששכחתם —
+            מורה AI שמלמד מושג אחד בכל פעם, בודק שהבנתם, וחוזר על מה ששכחתם —
             עד שאתם באמת יודעים.
           </p>
           <Link href="/catalog" className="mt-7 inline-block rounded bg-chalk-yellow px-6 py-3 font-bold text-board-deep">
