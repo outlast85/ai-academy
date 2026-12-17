@@ -1,14 +1,27 @@
-# AI Academy (working name)
+# AI Academy
 
-Hebrew-first AI learning app — an AI tutor teaching with the verified Teacher loop.
-Spec: `docs/superpowers/specs/2026-07-20-hebrew-ai-learning-app-design.md`.
+A Hebrew-first web app where an AI tutor teaches AI courses: it teaches a concept,
+tests the student, reteaches what they missed, and only then moves on.
 
+**Status:** portfolio project, not actively developed. The UI and course content are in Hebrew.
 
-## Deploys
+## What's interesting here
 
-Push to `master` → GitHub Actions runs the full test suite → only a green suite
-deploys to Vercel production (`.github/workflows/deploy.yml`). Never deploy from
-a local CLI.
+- **The model teaches, code decides.** The tutor is a pure state machine
+  (`src/lib/engine/`). Grading, gates and progress are deterministic and server-side.
+- **Teaching is limited to written notes.** The tutor is instructed to teach only from each
+  concept's `teachingNotes`, in course files validated by a schema at test and build time.
+- **Independent checking.** Practical missions are verified by a separate model call that
+  sees only the mission and the student's evidence, and fails closed.
+- **Tests without AI calls.** Models are injected, so the suite walks every live course
+  end to end with fakes: no network, no database.
+- **Content:** 5 complete courses (103 concepts), plus a sixth that is built but unreleased.
+
+**Stack:** Next.js 16, React, Tailwind, Clerk, Prisma 7 + Postgres, Vercel AI SDK (Claude),
+LangSmith tracing, Vitest.
+
+Full design spec: `docs/superpowers/specs/2026-07-20-hebrew-ai-learning-app-design.md`.
+The other specs and plans in `docs/` are the working documents it was built from.
 
 ## Setup
 
