@@ -1,9 +1,21 @@
 # AI Academy
 
-A Hebrew-first web app where an AI tutor teaches AI courses: it teaches a concept,
-tests the student, reteaches what they missed, and only then moves on.
+A Hebrew-first AI tutor that builds itself. AI agents wrote the courses, the question
+banks and the diagrams, and an automated pipeline produced the lesson videos. The app then
+teaches each concept, tests the student, reteaches what they missed, and only then moves on.
 
 **Status:** portfolio project, not actively developed. The UI and course content are in Hebrew.
+
+## How it builds itself
+
+- **Courses.** AI agents drafted every lesson's teaching notes and multiple-choice questions.
+  A schema and the test suite reject bad content before it can ship, and the owner reviewed
+  the Hebrew before each course went live.
+- **Videos.** A scheduled daily job (`docs/superpowers/video-pipeline/`) takes a queue of
+  lesson scripts, generates the videos with NotebookLM, checks each one automatically
+  (narrator voice pitch, duration), re-generates the failures, and banks the passes. It
+  produced 5 course intros and 72 lesson videos.
+- **The app.** Built with Claude Code from written specs and plans, all kept in `docs/`.
 
 ## What's interesting here
 
